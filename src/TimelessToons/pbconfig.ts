@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "TimelessToons",
   description: "TimelessToons - Keyoapp source (timelesstoons.org). Converted from keiyoushi.",
-  version: "1.4.23.1",
+  version: "1.4.25.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

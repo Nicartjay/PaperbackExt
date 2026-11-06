@@ -4,7 +4,7 @@ export default {
   name: "Gone with the Blastwave",
   description:
     "Gone with the Blastwave - webcomic source (blastwave-comic.com). Converted from keiyoushi.",
-  version: "1.4.3.1",
+  version: "1.4.4.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

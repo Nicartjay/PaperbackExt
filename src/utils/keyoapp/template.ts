@@ -379,7 +379,9 @@ export class KeyoappExtension implements KeyoappImplementation {
     const chapters: Chapter[] = [];
     const showPaid = getShowPaidChapters(this.sourceName);
 
-    $("#chapters > a").each((_, element) => {
+    // Upstream: `#chapters > :is(a, div)`. Newer builds (Art Lapsa) wrap each
+    // chapter in a `div.chapter-card` holding the anchor.
+    $("#chapters > a, #chapters > div").each((_, element) => {
       const el = $(element);
 
       // Skip upcoming chapters.
@@ -455,6 +457,24 @@ export class KeyoappExtension implements KeyoappImplementation {
         const image = this.imageFromElement($(element));
         if (image && /cdn\d*\.keyoapp\.com/.test(image)) pages.push(image);
       });
+    }
+
+    // Art Lapsa: the reader is an Alpine component whose `x-data` embeds the page
+    // list as `JSON.parse('[{"path":...}]')` (a JS string literal, so it must be
+    // unescaped once before it can be parsed as JSON).
+    if (pages.length === 0) {
+      const xData = $("[x-data^='immersiveReader']").first().attr("x-data") ?? "";
+      const literal = xData.split("JSON.parse('")[1]?.split("')")[0];
+      if (literal) {
+        try {
+          const json = JSON.parse(`"${literal.replace(/"/g, '\\"')}"`) as string;
+          for (const p of JSON.parse(json) as { path?: string }[]) {
+            if (p.path) pages.push(p.path);
+          }
+        } catch {
+          // fall through to the empty-pages error
+        }
+      }
     }
 
     const uniquePages = [...new Set(pages)];

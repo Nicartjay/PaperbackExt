@@ -4,7 +4,7 @@ export default {
   name: "aurora",
   description:
     "Aurora - webcomic source (comicaurora.com). Converted from keiyoushi.",
-  version: "1.4.4.1",
+  version: "1.4.5.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

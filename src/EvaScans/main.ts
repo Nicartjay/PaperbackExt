@@ -1,97 +1,78 @@
-import { ContentRating, SourceManga } from "@paperback/types";
+import { Chapter, ContentRating, Form, SourceManga } from "@paperback/types";
 import { MangaThemesiaExtension } from "../utils/mangathemesia/template";
+import { EvaScansSettingsForm, getHidePaidChapters } from "./settings";
 
 /**
- * Eva Scans runs a customised MangaThemesia theme ("premium" layout) whose
- * details markup differs from the stock one, so the synopsis, poster, genres
- * and status all come from bespoke classes. Upstream #18404 pointed the
- * selectors at the new markup and rebuilt the description to include the site's
- * Rating / Views stats and alternative names.
+ * Eva Scans is stock MangaThemesia again: the "premium" details layout that
+ * upstream #18404 targeted is gone (the site's series directory also moved from
+ * `/manga` to `/series`). What remains specific is the premium-chapter handling
+ * of upstream #20045, below.
  */
 class EvaScansExtension extends MangaThemesiaExtension {
-  override async getMangaDetails(mangaId: string): Promise<SourceManga> {
-    const base = await super.getMangaDetails(mangaId);
+  /**
+   * Upstream #20045: premium chapters are rows whose anchor carries
+   * `data-bs-target` / `data-coin` (they have no href). They are dropped when
+   * the user hides premium chapters, otherwise listed with a lock.
+   */
+  override get chapterSelector(): string {
+    const base = super.chapterSelector;
+    if (!getHidePaidChapters()) return base;
+    return base
+      .split(",")
+      .map((sel) => `${sel.trim()}:not(:has(a[data-bs-target], a[data-coin], .locked-badge))`)
+      .join(", ");
+  }
 
-    const slug = await this.resolveMangaSlug(mangaId);
+  override async getSettingsForm(): Promise<Form> {
+    return new EvaScansSettingsForm();
+  }
+
+  override async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
+    const chapters = await super.getChapters(sourceManga);
+    if (getHidePaidChapters()) return chapters;
+
+    // Locked rows have no href, so the template skips them. Re-read the page
+    // and append them with upstream's `/?p=<id>` URL and a lock prefix.
+    const slug = await this.resolveMangaSlug(sourceManga.mangaId);
     const $ = await this.fetchCheerio({
       url: `${this.baseUrl}/${this.mangaUrlDirectory}/${slug}`,
       method: "GET",
     });
-
-    // `.stat-v-box` holds label/value pairs (Rating, Type, Status, Views).
-    // Jsoup's `:containsOwn` has no cheerio equivalent, so read the boxes
-    // imperatively into a map instead of selecting by label text.
-    const stats = new Map<string, string>();
-    $(".stat-v-box").each((_, el) => {
-      const box = $(el);
-      const label = box.find(".stat-v-label").first().text().trim();
-      const value = box.find(".stat-v-value").first().text().trim();
-      if (label) stats.set(label, value);
-    });
-
-    // Prefer the expanded synopsis, then the collapsed one, then the meta tag.
-    let synopsis = "";
-    const full = $(".synopsis-full").first();
-    if (full.length > 0) {
-      const paras: string[] = [];
-      full.find("p").each((_, el) => {
-        const t = $(el).text().trim();
-        if (t) paras.push(t);
+    const locked: Chapter[] = [];
+    $(super.chapterSelector).each((_, element) => {
+      const el = $(element);
+      const a = el.find("a").first();
+      const isLocked =
+        a.attr("data-bs-target") !== undefined ||
+        a.attr("data-coin") !== undefined ||
+        el.find(".locked-badge").length > 0;
+      if (!isLocked || (a.attr("href") ?? "").length > 0) return;
+      const id = a.attr("data-id");
+      if (!id) return;
+      const title = el.find(".chapternum").text().trim() || a.attr("data-title") || `Chapter ${el.attr("data-num") ?? ""}`.trim();
+      const num = parseFloat(el.attr("data-num") ?? title.match(/(\d+(?:\.\d+)?)/)?.[1] ?? "0");
+      locked.push({
+        chapterId: `%3Fp%3D${id}`,
+        sourceManga,
+        title: `🔒 ${title}`,
+        volume: 0,
+        chapNum: Number.isFinite(num) ? num : 0,
+        publishDate: this.parseDate(el.find(".chapterdate").first().text().trim()),
+        langCode: this.langCode,
       });
-      synopsis = paras.join("\n\n");
-    }
-    if (!synopsis) synopsis = $(".synopsis-short p").first().text().trim();
-    if (!synopsis) {
-      synopsis = ($("meta[name=description]").first().attr("content") ?? "").trim();
-    }
-
-    const altNames = $(".series-title-alt")
-      .first()
-      .text()
-      .split(",")
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-
-    const parts: string[] = [];
-    const rating = parseFloat(stats.get("Rating") ?? "");
-    if (!isNaN(rating) && rating > 0) parts.push(`Rating: ${rating.toFixed(2)}/10`);
-    const views = stats.get("Views");
-    if (views) parts.push(`Views: ${views}`);
-    if (synopsis) parts.push(`Synopsis: ${synopsis}`);
-    if (altNames.length > 0) {
-      parts.push(
-        "Alternative Names:\n" + altNames.map((n) => `- ${n}`).join("\n"),
-      );
-    }
-
-    const description = parts.join("\n\n");
-    const status = stats.get("Status");
-
-    return {
-      ...base,
-      mangaInfo: {
-        ...base.mangaInfo,
-        synopsis: description || base.mangaInfo.synopsis,
-        secondaryTitles:
-          altNames.length > 0 ? altNames : base.mangaInfo.secondaryTitles,
-        status: status ? this.parseStatus(status) : base.mangaInfo.status,
-      },
-    };
+    });
+    return [...locked, ...chapters].sort((a, b) => b.chapNum - a.chapNum);
   }
+
 }
 
 export const EvaScans = new EvaScansExtension({
   name: "Eva Scans",
-  baseUrl: "https://evascans.org",
-  mangaUrlDirectory: "/manga",
+  baseUrl: "https://evascans.net",
+  mangaUrlDirectory: "/series",
   contentRating: ContentRating.EVERYONE,
   langCode: "🇬🇧",
-  // Upstream #18404 selectors for the redesigned "premium" details layout.
-  seriesDetailsSelector: ".series-premium-header",
-  seriesTitleSelector: ".series-title-main",
-  seriesThumbnailSelector: ".series-poster-premium img, .poster-box img",
-  seriesGenreSelector: ".series-genres-wrap .gen-tag",
-  seriesAltNameSelector: ".series-title-alt",
-  // Fix page reading - site uses a custom reader with a camelCase ID.
+  seriesAltNameSelector: ".desktop-titles",
+  // Site uses a custom reader with a camelCase ID.
   pageSelector: "div#readerArea img",
 });

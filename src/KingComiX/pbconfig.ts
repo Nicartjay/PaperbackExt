@@ -4,7 +4,7 @@ export default {
   name: "KingComiX",
   description:
     "KingComiX - HTML scraper source (kingcomix.com). Converted from keiyoushi.",
-  version: "1.4.2.1",
+  version: "1.4.3.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Top Manhua",
   description: "Top Manhua - Madara source (mangatop.org). Converted from keiyoushi.",
-  version: "1.4.62.1",
+  version: "1.4.65.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

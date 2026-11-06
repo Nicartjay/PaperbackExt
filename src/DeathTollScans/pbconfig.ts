@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Death Toll Scans",
   description: "Death Toll Scans - FoolSlide source (reader.deathtollscans.net). Converted from keiyoushi.",
-  version: "1.4.6.1",
+  version: "1.4.7.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

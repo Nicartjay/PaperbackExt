@@ -4,7 +4,7 @@ export default {
   name: "MangaLix",
   description:
     "MangaLix - standalone source (mangalix.com). Converted from keiyoushi.",
-  version: "1.4.1.1",
+  version: "1.4.3.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

@@ -3,7 +3,7 @@ import {
   ContentRating,
   SourceManga,
 } from "@paperback/types";
-import { KeyoappExtension } from "../utils/keyoapp/template";
+import { KeyoappV2Extension } from "../utils/keyoapp/v2";
 
 // Upstream keiyoushi PR #18071: Asmodeus Scans replaced its opaque 11-character
 // hex series slugs with title-derived slugs, which broke every entry already in
@@ -45,7 +45,11 @@ function rememberSlug(legacyId: string, slug: string): void {
   Application.setState(JSON.stringify(map), SLUG_MAP_KEY);
 }
 
-class AsmodeusScansExtension extends KeyoappExtension {
+// Upstream #19995 moved Asmodeus Scans to KeyoappV2 (the site runs the newer
+// Keyoapp build; verified live on asmotoon.com: `?_ajax=search` and
+// `?_chapters_html=1` both answer). The legacy-hex repair below is kept so
+// entries saved under the old 11-character ids still resolve.
+class AsmodeusScansExtension extends KeyoappV2Extension {
   override async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
     const fixed = this.fixSourceManga(sourceManga);
     const chapters = await super.getChapters(fixed);

@@ -4,7 +4,7 @@ export default {
   name: "Revival Scans",
   description:
     "Revival Scans - Next.js (RSC) JSON source (revivalscans.com). Converted from keiyoushi.",
-  version: "1.4.1.2",
+  version: "1.4.2.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

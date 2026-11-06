@@ -584,10 +584,29 @@ export class MangaKExtension implements MangaKImplementation {
   // references, and returns the first object carrying a `pageProps` key
   // (the upstream predicate).
   private extractPageProps($: CheerioAPI): PageProps | undefined {
+    // The site now runs the Next.js Pages Router: the page data is one
+    // `<script id="__NEXT_DATA__">` JSON blob ({ props: { pageProps } }), not
+    // App Router flight chunks. Verified live on mangak.io. Read it first and
+    // fall back to the flight stream for sites still on the App Router.
+    const nextData = $("script#__NEXT_DATA__").first().text();
+    if (nextData) {
+      try {
+        const parsed = JSON.parse(nextData) as { props?: { pageProps?: PageProps } };
+        const pp = parsed.props?.pageProps;
+        if (pp && typeof pp === "object") return pp;
+      } catch {
+        // fall through to the flight-chunk path
+      }
+    }
+
     const chunkCache = new Map<string, string>();
     const modelCache = new Map<string, unknown>();
     const payloads: unknown[] = [];
 
+    // Upstream #20483: each push is a slice of ONE flight stream, cut anywhere
+    // (often mid-row), so the slices must be joined before parsing. Parsing each
+    // script alone loses any row that straddles two pushes.
+    let stream = "";
     $("script:not([src])").each((_, el) => {
       const script = $(el).text() || "";
       if (!script.includes("self.__next_f.push")) return;
@@ -601,11 +620,20 @@ export class MangaKExtension implements MangaKImplementation {
       } catch {
         return;
       }
-      if (!Array.isArray(arr) || typeof arr[1] !== "string") return;
-      for (const p of this.extractRscPayloads(arr[1], chunkCache, modelCache)) {
-        payloads.push(p);
+      if (!Array.isArray(arr)) return;
+      // `[1]` carries text, `[3]` base64 bytes; `[0]` and `[2]` aren't stream data.
+      if (arr[0] === 1 && typeof arr[1] === "string") stream += arr[1];
+      else if (arr[0] === 3 && typeof arr[1] === "string") {
+        try {
+          stream += Application.arrayBufferToUTF8String(
+            Uint8Array.from(atob(arr[1]), (c) => c.charCodeAt(0)).buffer,
+          );
+        } catch {
+          // skip an undecodable slice
+        }
       }
     });
+    payloads.push(...this.extractRscPayloads(stream, chunkCache, modelCache));
 
     for (const payload of payloads) {
       const resolved = this.resolveRefs(payload, chunkCache, modelCache, []);

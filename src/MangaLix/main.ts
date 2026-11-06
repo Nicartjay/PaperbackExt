@@ -27,9 +27,7 @@ import {
 
 const BASE_URL = "https://mangalix.com";
 const DOMAIN = "mangalix.com";
-const CHAPTERS_URL = `${BASE_URL}/chapters.json.gz`;
 const CATALOG_START_REGEX = /\[\{id\s*:/g;
-const CHAPTERS_CACHE_TTL_MS = 30 * 60 * 1000;
 
 // Image host shortcodes used in the chapter page arrays.
 const IMAGE_HOST_MAP: Record<string, string> = {
@@ -102,8 +100,7 @@ export class MangaLixExtension
   });
 
   private catalogCache: MangaDto[] | null = null;
-  private chaptersCache: Record<string, ChapterDto[]> | null = null;
-  private chaptersFetchedAt = 0;
+  private chaptersCache = new Map<string, ChapterDto[]>();
 
   async initialise(): Promise<void> {
     this.requestManager.registerInterceptor();
@@ -209,8 +206,7 @@ export class MangaLixExtension
 
   async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
     const slug = this.safeDecode(sourceManga.mangaId);
-    const all = await this.loadChapters();
-    const list = all[slug] ?? [];
+    const list = await this.loadChapters(slug);
 
     return list.map((c) => {
       const num = c.number ?? 0;
@@ -229,8 +225,7 @@ export class MangaLixExtension
   async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
     const decoded = this.safeDecode(chapter.chapterId);
     const [slug, chapId] = decoded.split("#");
-    const all = await this.loadChapters();
-    const list = all[slug] ?? [];
+    const list = await this.loadChapters(slug);
     const dto =
       list.find((c) => (c.id ?? "") === chapId) ??
       list.find((c) => (c.number ?? 0) === chapter.chapNum);
@@ -263,9 +258,12 @@ export class MangaLixExtension
     if (this.catalogCache) return this.catalogCache;
 
     const homeHtml = await this.fetchString(BASE_URL);
-    const scriptMatch = homeHtml.match(
-      /<script[^>]*src=["']([^"']*assets\/main-[^"']*)["'][^>]*>/i,
-    );
+    // Upstream #20357: the catalog moved out of main-*.js into a separate
+    // `manga-data-*.js` that the home page modulepreloads.
+    const scriptMatch =
+      homeHtml.match(/<link[^>]+rel=["']modulepreload["'][^>]+href=["']([^"']*\/assets\/manga-data-[^"']+)["']/i) ??
+      homeHtml.match(/<link[^>]+href=["']([^"']*\/assets\/manga-data-[^"']+)["'][^>]*>/i) ??
+      homeHtml.match(/<script[^>]*src=["']([^"']*assets\/main-[^"']*)["'][^>]*>/i);
     if (!scriptMatch) throw new Error("MangaLix: could not locate catalog script");
     const scriptUrl = this.absoluteUrl(scriptMatch[1]);
     const scriptBody = await this.fetchString(scriptUrl);
@@ -316,35 +314,31 @@ export class MangaLixExtension
     return results;
   }
 
-  private async loadChapters(): Promise<Record<string, ChapterDto[]>> {
-    const now = Date.now();
-    if (this.chaptersCache && now - this.chaptersFetchedAt < CHAPTERS_CACHE_TTL_MS) {
-      return this.chaptersCache;
-    }
+  /**
+   * Upstream #20357: the site no longer ships one `chapters.json.gz` archive;
+   * each series has its own `/chapters/{slug}.json` (verified live: 168
+   * chapters for a 1.4 MB file). Cached per slug for the session.
+   */
+  private async loadChapters(slug: string): Promise<ChapterDto[]> {
+    const cached = this.chaptersCache.get(slug);
+    if (cached) return cached;
 
     const [response, data] = await Application.scheduleRequest({
-      url: CHAPTERS_URL,
+      url: `${BASE_URL}/chapters/${encodeURIComponent(slug)}.json`,
       method: "GET",
-      headers: {
-        accept: "application/gzip",
-        "accept-encoding": "identity",
-      },
+      headers: { accept: "application/json" },
     });
     if (response.status === 404) {
-      throw new Error(`MangaLix: chapters not found (${CHAPTERS_URL})`);
+      throw new Error(`MangaLix: chapters not found for ${slug}`);
+    }
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`MangaLix returned HTTP ${response.status}`);
     }
 
-    const bytes = new Uint8Array(data);
-    // The endpoint returns a raw .gz file (Content-Type application/gzip with no
-    // Content-Encoding header), so the platform does not auto-inflate it.
-    const jsonStr = isGzip(bytes)
-      ? utf8Decode(gunzip(bytes))
-      : Application.arrayBufferToUTF8String(data);
-
-    const parsed = JSON.parse(jsonStr) as Record<string, ChapterDto[]>;
-    this.chaptersCache = parsed;
-    this.chaptersFetchedAt = now;
-    return parsed;
+    const parsed = JSON.parse(Application.arrayBufferToUTF8String(data)) as ChapterDto[];
+    const list = Array.isArray(parsed) ? parsed : [];
+    this.chaptersCache.set(slug, list);
+    return list;
   }
 
   // === Helpers ===
@@ -463,7 +457,9 @@ class JsLiteralParser {
     const c = this.src[this.pos];
     if (c === "{") return this.parseObject();
     if (c === "[") return this.parseArray();
-    if (c === '"' || c === "'") return this.parseString();
+    // Upstream #20357: long descriptions are emitted as template literals
+    // (no `${}` interpolation in the data), which parse like quoted strings.
+    if (c === '"' || c === "'" || c === "`") return this.parseString();
     if (c === "-" || c === "+" || (c >= "0" && c <= "9")) return this.parseNumber();
     return this.parseKeyword();
   }
@@ -480,7 +476,7 @@ class JsLiteralParser {
       this.skipWs();
       let key: string;
       const c = this.src[this.pos];
-      if (c === '"' || c === "'") {
+      if (c === '"' || c === "'" || c === "`") {
         key = this.parseString();
       } else {
         key = this.parseIdentifier();
@@ -651,6 +647,11 @@ class JsLiteralParser {
     if (id === "true") return true;
     if (id === "false") return false;
     if (id === "null" || id === "undefined") return null;
+    // Upstream #20357: minified bundles write `undefined` as `void 0`.
+    if (id === "void") {
+      this.parseValue();
+      return null;
+    }
     return id;
   }
 
@@ -682,250 +683,6 @@ class JsLiteralParser {
     }
     this.pos++;
   }
-}
-
-// ============================================================================
-// Minimal pure-TS gzip/DEFLATE inflater (RFC 1951 + RFC 1952).
-// ============================================================================
-
-function isGzip(bytes: Uint8Array): boolean {
-  return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
-}
-
-function gunzip(bytes: Uint8Array): Uint8Array {
-  // Parse gzip header (RFC 1952).
-  if (!isGzip(bytes)) throw new Error("gunzip: not a gzip stream");
-  let pos = 10; // ID1 ID2 CM FLG MTIME(4) XFL OS
-  const flg = bytes[3];
-  const FEXTRA = 0x04;
-  const FNAME = 0x08;
-  const FCOMMENT = 0x10;
-  const FHCRC = 0x02;
-  if (flg & FEXTRA) {
-    const xlen = bytes[pos] | (bytes[pos + 1] << 8);
-    pos += 2 + xlen;
-  }
-  if (flg & FNAME) {
-    while (bytes[pos] !== 0) pos++;
-    pos++;
-  }
-  if (flg & FCOMMENT) {
-    while (bytes[pos] !== 0) pos++;
-    pos++;
-  }
-  if (flg & FHCRC) {
-    pos += 2;
-  }
-  return inflateRaw(bytes, pos);
-}
-
-// Fixed Huffman code lengths for literals/lengths.
-const LENGTH_BASE = [
-  3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67,
-  83, 99, 115, 131, 163, 195, 227, 258,
-];
-const LENGTH_EXTRA = [
-  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5,
-  5, 5, 0,
-];
-const DIST_BASE = [
-  1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769,
-  1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
-];
-const DIST_EXTRA = [
-  0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11,
-  11, 12, 12, 13, 13,
-];
-const CODE_LENGTH_ORDER = [
-  16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
-];
-
-interface HuffTree {
-  counts: number[];
-  symbols: number[];
-}
-
-function buildTree(lengths: number[], num: number): HuffTree {
-  const counts = new Array(16).fill(0);
-  for (let i = 0; i < num; i++) counts[lengths[i]]++;
-  counts[0] = 0;
-  const offsets = new Array(16).fill(0);
-  for (let i = 1; i < 16; i++) offsets[i] = offsets[i - 1] + counts[i - 1];
-  const symbols = new Array(num).fill(0);
-  for (let i = 0; i < num; i++) {
-    if (lengths[i]) symbols[offsets[lengths[i]]++] = i;
-  }
-  return { counts, symbols };
-}
-
-class BitReader {
-  bytes: Uint8Array;
-  pos: number;
-  bitBuf = 0;
-  bitCnt = 0;
-
-  constructor(bytes: Uint8Array, pos: number) {
-    this.bytes = bytes;
-    this.pos = pos;
-  }
-
-  getBit(): number {
-    if (this.bitCnt === 0) {
-      this.bitBuf = this.bytes[this.pos++];
-      this.bitCnt = 8;
-    }
-    const bit = this.bitBuf & 1;
-    this.bitBuf >>= 1;
-    this.bitCnt--;
-    return bit;
-  }
-
-  getBits(n: number): number {
-    let val = 0;
-    for (let i = 0; i < n; i++) val |= this.getBit() << i;
-    return val;
-  }
-
-  alignByte(): void {
-    this.bitCnt = 0;
-  }
-
-  decode(tree: HuffTree): number {
-    let code = 0;
-    let first = 0;
-    let index = 0;
-    for (let len = 1; len < 16; len++) {
-      code |= this.getBit();
-      const count = tree.counts[len];
-      if (code - first < count) {
-        return tree.symbols[index + (code - first)];
-      }
-      index += count;
-      first += count;
-      first <<= 1;
-      code <<= 1;
-    }
-    throw new Error("inflate: invalid Huffman code");
-  }
-}
-
-function inflateRaw(bytes: Uint8Array, start: number): Uint8Array {
-  const reader = new BitReader(bytes, start);
-  const out: number[] = [];
-
-  let fixedLit: HuffTree | null = null;
-  let fixedDist: HuffTree | null = null;
-
-  for (;;) {
-    const bfinal = reader.getBit();
-    const btype = reader.getBits(2);
-
-    if (btype === 0) {
-      // Stored block
-      reader.alignByte();
-      const len = reader.bytes[reader.pos] | (reader.bytes[reader.pos + 1] << 8);
-      reader.pos += 4; // len + nlen
-      for (let i = 0; i < len; i++) out.push(reader.bytes[reader.pos++]);
-    } else {
-      let litTree: HuffTree;
-      let distTree: HuffTree;
-      if (btype === 1) {
-        if (!fixedLit) {
-          const litLengths = new Array(288);
-          for (let i = 0; i < 144; i++) litLengths[i] = 8;
-          for (let i = 144; i < 256; i++) litLengths[i] = 9;
-          for (let i = 256; i < 280; i++) litLengths[i] = 7;
-          for (let i = 280; i < 288; i++) litLengths[i] = 8;
-          fixedLit = buildTree(litLengths, 288);
-          const distLengths = new Array(30).fill(5);
-          fixedDist = buildTree(distLengths, 30);
-        }
-        litTree = fixedLit;
-        distTree = fixedDist as HuffTree;
-      } else if (btype === 2) {
-        const hlit = reader.getBits(5) + 257;
-        const hdist = reader.getBits(5) + 1;
-        const hclen = reader.getBits(4) + 4;
-        const clLengths = new Array(19).fill(0);
-        for (let i = 0; i < hclen; i++) {
-          clLengths[CODE_LENGTH_ORDER[i]] = reader.getBits(3);
-        }
-        const clTree = buildTree(clLengths, 19);
-        const allLengths = new Array(hlit + hdist).fill(0);
-        let i = 0;
-        while (i < hlit + hdist) {
-          const sym = reader.decode(clTree);
-          if (sym < 16) {
-            allLengths[i++] = sym;
-          } else if (sym === 16) {
-            const repeat = reader.getBits(2) + 3;
-            const prev = allLengths[i - 1];
-            for (let r = 0; r < repeat; r++) allLengths[i++] = prev;
-          } else if (sym === 17) {
-            const repeat = reader.getBits(3) + 3;
-            for (let r = 0; r < repeat; r++) allLengths[i++] = 0;
-          } else {
-            const repeat = reader.getBits(7) + 11;
-            for (let r = 0; r < repeat; r++) allLengths[i++] = 0;
-          }
-        }
-        litTree = buildTree(allLengths.slice(0, hlit), hlit);
-        distTree = buildTree(allLengths.slice(hlit), hdist);
-      } else {
-        throw new Error("inflate: invalid block type");
-      }
-
-      for (;;) {
-        const sym = reader.decode(litTree);
-        if (sym === 256) break;
-        if (sym < 256) {
-          out.push(sym);
-        } else {
-          const lenIdx = sym - 257;
-          const length =
-            LENGTH_BASE[lenIdx] + reader.getBits(LENGTH_EXTRA[lenIdx]);
-          const distSym = reader.decode(distTree);
-          const dist =
-            DIST_BASE[distSym] + reader.getBits(DIST_EXTRA[distSym]);
-          let from = out.length - dist;
-          for (let k = 0; k < length; k++) {
-            out.push(out[from++]);
-          }
-        }
-      }
-    }
-
-    if (bfinal) break;
-  }
-
-  return new Uint8Array(out);
-}
-
-function utf8Decode(bytes: Uint8Array): string {
-  let out = "";
-  let i = 0;
-  const len = bytes.length;
-  while (i < len) {
-    const b0 = bytes[i++];
-    if (b0 < 0x80) {
-      out += String.fromCharCode(b0);
-    } else if (b0 < 0xe0) {
-      const b1 = bytes[i++] & 0x3f;
-      out += String.fromCharCode(((b0 & 0x1f) << 6) | b1);
-    } else if (b0 < 0xf0) {
-      const b1 = bytes[i++] & 0x3f;
-      const b2 = bytes[i++] & 0x3f;
-      out += String.fromCharCode(((b0 & 0x0f) << 12) | (b1 << 6) | b2);
-    } else {
-      const b1 = bytes[i++] & 0x3f;
-      const b2 = bytes[i++] & 0x3f;
-      const b3 = bytes[i++] & 0x3f;
-      let cp = ((b0 & 0x07) << 18) | (b1 << 12) | (b2 << 6) | b3;
-      cp -= 0x10000;
-      out += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
-    }
-  }
-  return out;
 }
 
 export const MangaLix = new MangaLixExtension();

@@ -672,11 +672,14 @@ export class MangaThemesiaExtension implements MangaThemesiaImplementation {
       const chapterId = this.parseChapterId(href, mangaId);
       if (!chapterId) return;
 
-      const chapterTitle =
+      const chapterTitle = (
         el
           .find(this.chapterNameSelectorOverride ?? ".lch a, .chapternum")
           .text()
-          .trim() || link.text().trim();
+          .trim() || link.text().trim()
+      )
+        // Some themes indent the label with tabs/newlines.
+        .replace(/\s+/g, " ");
 
       let chapNum = 0;
       const numMatch = chapterTitle.match(/chapter[.\s-]*(\d+(?:\.\d+)?)/i);
@@ -910,7 +913,7 @@ export class MangaThemesiaExtension implements MangaThemesiaImplementation {
     return "Unknown";
   }
 
-  private parseDate(dateText: string): Date {
+  protected parseDate(dateText: string): Date {
     if (!dateText) return new Date();
     // Strip ordinal suffixes ("12th", "1st", "2nd", "3rd") that some
     // forks (e.g. Comic Asura) embed, which break Date parsing.

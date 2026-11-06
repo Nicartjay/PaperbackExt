@@ -4,7 +4,7 @@ export default {
   name: "emaqi",
   description:
     "emaqi - GraphQL API source (emaqi.com). Converted from keiyoushi.",
-  version: "1.4.1.2",
+  version: "1.4.3.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

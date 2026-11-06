@@ -2,8 +2,9 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "NexComic",
-  description: "NexComic - MangaThemesia source (nexcomic.com). Converted from keiyoushi.",
-  version: "1.4.32.3",
+  description:
+    "NexComic - catalog API + Next.js source (nexcomic.com). Converted from keiyoushi.",
+  version: "1.4.32.4",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,
@@ -12,10 +13,8 @@ export default {
     SourceIntents.SEARCH_RESULT_PROVIDING,
     SourceIntents.CHAPTER_PROVIDING,
     SourceIntents.CLOUDFLARE_BYPASS_PROVIDING,
-    SourceIntents.SETTINGS_FORM_PROVIDING,
   ],
   badges: [
-    { label: "MangaThemesia", textColor: "#FFFFFF", backgroundColor: "#1565C0" },
     { label: "Mature", textColor: "#FFFFFF", backgroundColor: "#C62828" },
   ],
   developers: [

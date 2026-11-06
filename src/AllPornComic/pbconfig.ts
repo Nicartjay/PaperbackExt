@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "AllPornComic",
   description: "AllPornComic - Madara source (allporncomic.com). Converted from keiyoushi.",
-  version: "1.4.57.1",
+  version: "1.4.61.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

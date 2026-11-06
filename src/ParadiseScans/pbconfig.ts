@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Paradise Scans",
   description: "Paradise Scans - JSON API source (paradisescans.com). Converted from keiyoushi.",
-  version: "1.4.23.1",
+  version: "1.4.24.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

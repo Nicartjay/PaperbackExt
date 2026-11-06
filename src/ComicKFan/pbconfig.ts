@@ -4,7 +4,7 @@ export default {
   name: "ComicK Fanmade",
   description:
     "ComicK Fanmade - custom source (comickfan.com). Converted from keiyoushi.",
-  version: "1.4.2.1",
+  version: "1.4.4.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

@@ -4,7 +4,7 @@ export default {
   name: "ManhwaRead",
   description:
     "ManhwaRead - HTML scraper source (manhwaread.com). Converted from keiyoushi.",
-  version: "1.4.1.2",
+  version: "1.4.2.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

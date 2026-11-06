@@ -63,13 +63,15 @@ const NEXT_PAGE_SELECTOR = ".pagination span.current + span a";
 const MAX_BROWSE_PAGES = 5;
 const MAX_PAGE_FETCHES = 20;
 
+// Upstream #20204: 8Muses moved its section from `/comics/` to `/porn/` (the old
+// path 301-redirects for browsing, but album/picture links now carry `/porn/`).
 const EIGHTMUSES_PROFILE: EroMuseProfile = {
   albumSelector: "a.c-tile:has(img):not(:has(.members-only))",
-  popularUrl: (b) => `${b}/comics/album/Various-Authors`,
-  latestUrl: (b) => `${b}/comics/album/Various-Authors?sort=date`,
+  popularUrl: (b) => `${b}/porn/album/Various-Authors`,
+  latestUrl: (b) => `${b}/porn/album/Various-Authors?sort=date`,
   searchUrl: (b, q) => `${b}/search?q=${encodeURIComponent(q)}&page=1`,
-  linkedChapterSelector: "a.c-tile:has(img)[href*=/comics/album/]",
-  pageThumbnailSelector: "a.c-tile:has(img)[href*=/comics/picture/] img",
+  linkedChapterSelector: "a.c-tile:has(img)[href*=/porn/album/]",
+  pageThumbnailSelector: "a.c-tile:has(img)[href*=/porn/picture/] img",
   thumbSeg: "/th/",
   fullSeg: "/fl/",
   authorBreadcrumbAuthor: "div.top-menu-breadcrumb li:nth-child(2)",

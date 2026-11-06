@@ -431,6 +431,45 @@ type TempleScanImplementation = Extension &
   CloudflareBypassRequestProviding &
   DiscoverSectionProviding;
 
+// ----------------------------------------------------------------
+// Reader page-URL obfuscation (upstream #20692): base64url -> bytes, XOR with
+// an xorshift32 stream seeded from (page index, key). Mirrors the site's
+// reader chunk exactly, including Math.imul semantics.
+// ----------------------------------------------------------------
+
+const B64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+function decodePageUrl(encoded: string, index: number, key: string): string {
+  const bytes: number[] = [];
+  let acc = 0;
+  let bits = 0;
+  for (let i = 0; i < encoded.length; i++) {
+    const v = B64URL.indexOf(encoded[i]);
+    if (v < 0) continue;
+    acc = (acc << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((acc >> bits) & 255);
+    }
+  }
+  let seed = Math.imul(index + 1, 795580989) ^ key.length;
+  for (let i = 0; i < key.length; i++) {
+    seed = Math.imul(seed ^ key.charCodeAt(i), 2048675417);
+    seed ^= seed >>> 15;
+  }
+  let r = (seed >>> 0) || 1;
+  const out = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) {
+    r ^= r << 13;
+    r ^= r >>> 17;
+    r ^= r << 5;
+    r >>>= 0;
+    out[i] = bytes[i] ^ (r & 255);
+  }
+  return new TextDecoder("utf-8").decode(out);
+}
+
 export class TempleScanExtension implements TempleScanImplementation {
   requestManager = new TempleScanInterceptor("main");
   cookieStorageInterceptor = new CookieStorageInterceptor({
@@ -597,7 +636,7 @@ export class TempleScanExtension implements TempleScanImplementation {
     const body = this.flightOf(await this.fetchString({ url: `${BASE_URL}/comics`, method: "GET" }));
     // Upstream #19430..#19892: the site renames `title` and `series_slug` to
     // short keys that rotate on every rebuild. The unrenamed siblings
-    // (`total_views`, `thumbnail`, `update_chapter`, ...) still identify the
+    // (`thumbnail`, `update_chapter`, `badge`, ...) still identify the
     // catalog array, and within each entry the two remaining string fields are
     // told apart by shape: the slug is lowercase-kebab, the title is not.
     // Verified live: 296 of 297 entries split cleanly; the other is skipped.
@@ -607,8 +646,8 @@ export class TempleScanExtension implements TempleScanImplementation {
         Array.isArray(e) &&
         e.length > 0 &&
         isObj(e[0]) &&
-        "total_views" in e[0] &&
-        "thumbnail" in e[0],
+        "thumbnail" in e[0] &&
+        "update_chapter" in e[0],
     );
     const list = Array.isArray(found) ? found.filter(isObj) : [];
     this.seriesCache = list
@@ -640,7 +679,11 @@ export class TempleScanExtension implements TempleScanImplementation {
       status: str(e.status),
       update_chapter: str(e.update_chapter),
       created_at: str(e.created_at),
-      total_views: typeof e.total_views === "number" ? e.total_views : 0,
+      // `total_views` is renamed too (#20692); the only numeric field left is it.
+      total_views:
+        typeof e.total_views === "number"
+          ? e.total_views
+          : ((Object.values(e).find((v) => typeof v === "number") as number | undefined) ?? 0),
       badge: str(e.badge),
     } as BrowseSeries;
   }
@@ -747,10 +790,12 @@ export class TempleScanExtension implements TempleScanImplementation {
   async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
     const url = this.mangaUrl(sourceManga.mangaId);
     const body = this.flightOf(await this.fetchString({ url, method: "GET" }));
+    // Upstream #20660: some uploads have uppercase in their chapter slugs.
+    const CH_SLUG = /^chapter-/i;
     const isChapterRow = (v: JsonValue): boolean =>
       isObj(v) &&
       "created_at" in v &&
-      Object.values(v).some((s) => typeof s === "string" && /^chapter-/.test(s));
+      Object.values(v).some((s) => typeof s === "string" && CH_SLUG.test(s));
     // The chapter list is the longest array of chapter rows; key names are
     // obfuscated, so each field is identified by shape (verified live).
     let best: JsonValue[] = [];
@@ -770,11 +815,16 @@ export class TempleScanExtension implements TempleScanImplementation {
     for (const row of best) {
       if (!isObj(row)) continue;
       const extra = Object.keys(row).filter((k) => !KNOWN.has(k));
-      const chapterSlug = extra.map((k) => row[k]).find((v) => typeof v === "string" && /^chapter-/.test(v)) as string | undefined;
+      const strings = extra
+        .map((k) => row[k])
+        .filter((v): v is string => typeof v === "string");
+      const chapterSlug = strings.find((v) => CH_SLUG.test(v));
       if (!chapterSlug) continue;
-      const label = (extra.map((k) => row[k]).find(
-        (v) => typeof v === "string" && v !== chapterSlug && !/^https?:/.test(v),
-      ) as string | undefined) ?? chapterSlug.replace(/-/g, " ");
+      // The renamed index is a bare number ("1"); the label is the remaining
+      // non-URL string that contains a letter ("Chapter 1").
+      const label =
+        strings.find((v) => v !== chapterSlug && !/^https?:/.test(v) && /[A-Za-z]/.test(v)) ??
+        chapterSlug.replace(/-/g, " ");
       // A non-zero numeric field is the coin price of an early-access chapter.
       const locked = extra.some((k) => typeof row[k] === "number" && (row[k] as number) > 0) || row.premium === true;
       if (locked) continue;
@@ -794,19 +844,68 @@ export class TempleScanExtension implements TempleScanImplementation {
 
   async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
     const url = this.chapterUrl(chapter.chapterId);
-    const body = this.flightOf(await this.fetchString({ url, method: "GET" }));
+    const html = await this.fetchString({ url, method: "GET" });
+    const body = this.flightOf(html);
+
+    // Upstream #20692: the reader no longer receives page URLs. The flight
+    // payload holds an array of long base64url strings, each XOR'd with an
+    // xorshift32 stream seeded from the page index and a key string that only
+    // exists in the reader's JS chunk. Recognise the array by shape, then try
+    // the chunk's lowercase string literals until one decodes to URLs.
     const found = extractNextJs(
       body,
-      (e) => Array.isArray(e) && e.length > 0 && typeof e[0] === "string" && e[0].includes("/uploads/"),
+      (e) =>
+        Array.isArray(e) &&
+        e.length > 0 &&
+        e.every((s) => typeof s === "string" && /^[A-Za-z0-9_-]{60,}$/.test(s)),
     );
-    const images = Array.isArray(found)
+    const encoded = Array.isArray(found)
       ? found.filter((p): p is string => typeof p === "string")
       : [];
-    return {
-      id: chapter.chapterId,
-      mangaId: chapter.sourceManga.mangaId,
-      pages: images.map((img) => this.absoluteUrl(img)),
-    };
+    if (encoded.length === 0) {
+      throw new Error(
+        "No pages found. The chapter may be early access and need a subscription.",
+      );
+    }
+
+    const keys = await this.readerKeys(html);
+    for (const key of keys) {
+      const pages = encoded.map((s, i) => decodePageUrl(s, i, key));
+      if (pages.every((p) => /^https?:\/\//.test(p))) {
+        return {
+          id: chapter.chapterId,
+          mangaId: chapter.sourceManga.mangaId,
+          pages: pages.map((img) => this.absoluteUrl(img)),
+        };
+      }
+    }
+    throw new Error("Could not decode the chapter's page list; the site changed its reader.");
+  }
+
+  /** Candidate decode keys from the reader's own JS chunk (cached per chunk URL). */
+  private readerKeyCache = new Map<string, string[]>();
+
+  private async readerKeys(html: string): Promise<string[]> {
+    const scripts = [...html.matchAll(/<script[^>]+src="([^"]*\/_next\/static\/chunks\/[^"]+\.js)"/g)].map(
+      (m) => m[1],
+    );
+    // The reader lives in the chunk for the `[ch_slug]` route.
+    const chunk = scripts.find((s) => /ch_slug/i.test(s)) ?? scripts.find((s) => /page-[0-9a-f]+\.js/.test(s));
+    if (!chunk) return [];
+    const chunkUrl = chunk.startsWith("http") ? chunk : `${BASE_URL}${chunk.startsWith("/") ? "" : "/"}${chunk}`;
+    const cached = this.readerKeyCache.get(chunkUrl);
+    if (cached) return cached;
+    const js = await this.fetchString({ url: chunkUrl, method: "GET" });
+    // The key is a lowercase-alphanumeric literal assigned next to the
+    // TextEncoder/TextDecoder pair; take every such literal as a candidate and
+    // let the decode check pick the right one.
+    const anchor = Math.max(js.indexOf("TextDecoder"), 0);
+    const window = js.slice(Math.max(0, anchor - 400), anchor + 400);
+    const keys = [...new Set([...window.matchAll(/"([a-z0-9]{12,40})"/g)].map((m) => m[1]))];
+    for (const m of js.matchAll(/"([a-z0-9]{16,32})"/g)) if (!keys.includes(m[1])) keys.push(m[1]);
+    const out = keys.slice(0, 40);
+    this.readerKeyCache.set(chunkUrl, out);
+    return out;
   }
 
   getMangaShareUrl(mangaId: string): string {

@@ -2,8 +2,9 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Renascans",
-  description: "Renascans - Iken source (renascans.net). Converted from keiyoushi.",
-  version: "1.4.27.1",
+  description:
+    "Renascans - JSON API source (renascans.net). Converted from keiyoushi.",
+  version: "1.4.30.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,
@@ -14,9 +15,7 @@ export default {
     SourceIntents.CLOUDFLARE_BYPASS_PROVIDING,
     SourceIntents.SETTINGS_FORM_PROVIDING,
   ],
-  badges: [
-    { label: "Iken", textColor: "#FFFFFF", backgroundColor: "#AD1457" },
-  ],
+  badges: [],
   developers: [
     { name: "nicartjay" },
     { name: "keiyoushi" },

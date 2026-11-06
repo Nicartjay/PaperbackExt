@@ -13,6 +13,7 @@ import {
   DiscoverSectionProviding,
   DiscoverSectionType,
   Extension,
+  Form,
   MangaProviding,
   Metadata,
   PagedResults,
@@ -22,56 +23,80 @@ import {
   SearchQuery,
   SearchResultItem,
   SearchResultsProviding,
+  SettingsFormProviding,
   SourceManga,
   TagSection,
 } from "@paperback/types";
+import { getHideLocked, NuviaToonSettingsForm } from "./settings";
 
-const BASE_URL = "https://nuviatoon.com";
-const API_URL = `${BASE_URL}/nuvia-api`;
+const BASE_URL = "https://nuviatoon.org";
+const API_URL = `${BASE_URL}/api`;
 const PER_PAGE = 18;
 
-interface SeriesDto {
-  id?: string;
-  title?: string;
-  slug?: string;
-  cover_url?: string | null;
-  description?: string | null;
-  author?: string | null;
-  artist?: string | null;
-  status?: string | null;
-  genres?: string[] | null;
-}
-
-interface Meta {
-  current_page?: number;
-  last_page?: number;
-}
-
-interface PaginatedResponse {
-  data?: SeriesDto[];
-  meta?: Meta;
+// Upstream #20726 / #20701-era rewrite: the site replaced `/nuvia-api/series`
+// with `/api/comics` (camelCase, `{ data, meta: { page, totalPages } }`).
+interface GenreDto {
+  name?: string;
 }
 
 interface ChapterDto {
   id?: string;
   title?: string | null;
   number?: number | null;
-  created_at?: string | null;
+  publishedAt?: string | null;
+  priceCoins?: number;
+}
+
+interface ComicDto {
+  slug?: string;
+  title?: string;
+  type?: string | null;
+  coverUrl?: string | null;
+  coverThumbUrl?: string | null;
+  description?: string | null;
+  author?: string | null;
+  artist?: string | null;
+  seriesStatus?: string | null;
+  genres?: GenreDto[] | null;
+  chapters?: ChapterDto[] | null;
+  altTitles?: string[] | null;
+  ratingAvg?: number | null;
+  ratingCount?: number;
+}
+
+interface Meta {
+  page?: number;
+  totalPages?: number;
+}
+
+interface PaginatedResponse {
+  data?: ComicDto[];
+  meta?: Meta;
 }
 
 interface PageDto {
-  image_url?: string;
+  index?: number;
+  url?: string;
 }
 
 class NuviaToonInterceptor extends PaperbackInterceptor {
   override async interceptRequest(request: Request): Promise<Request> {
+    const isApi = request.url.startsWith(`${BASE_URL}/api/`);
     request.headers = {
       ...request.headers,
-      referer: `${BASE_URL}/`,
-      origin: BASE_URL,
       "user-agent": await Application.getDefaultUserAgent(),
-      accept: "application/json",
       "accept-language": "en-US,en;q=0.5",
+      ...(isApi
+        ? {
+            referer: `${BASE_URL}/`,
+            origin: BASE_URL,
+            accept: "application/json",
+          }
+        : {
+            // Page images are presigned R2 URLs on a different host.
+            accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+            referer: `${BASE_URL}/`,
+          }),
     };
     return request;
   }
@@ -97,7 +122,8 @@ type NuviaToonImplementation = Extension &
   MangaProviding &
   ChapterProviding &
   CloudflareBypassRequestProviding &
-  DiscoverSectionProviding;
+  DiscoverSectionProviding &
+  SettingsFormProviding;
 
 class NuviaToonExtension implements NuviaToonImplementation {
   requestManager = new NuviaToonInterceptor("main");
@@ -116,15 +142,19 @@ class NuviaToonExtension implements NuviaToonImplementation {
     this.globalRateLimiter.registerInterceptor();
   }
 
+  async getSettingsForm(): Promise<Form> {
+    return new NuviaToonSettingsForm();
+  }
+
   async getDiscoverSections(): Promise<DiscoverSection[]> {
     return [
       {
-        id: "views",
+        id: "popular",
         title: "Popular",
         type: DiscoverSectionType.featured,
       },
       {
-        id: "created_at",
+        id: "newest",
         title: "Latest Updates",
         type: DiscoverSectionType.simpleCarousel,
       },
@@ -136,7 +166,7 @@ class NuviaToonExtension implements NuviaToonImplementation {
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
     const page = (metadata as { page?: number })?.page ?? 1;
-    const url = `${API_URL}/series?per_page=${PER_PAGE}&page=${page}&sort=${section.id}&dir=desc`;
+    const url = `${API_URL}/comics?page=${page}&pageSize=${PER_PAGE}&sort=${section.id}`;
     const response = await this.fetchJson<PaginatedResponse>(url);
     const list = response.data ?? [];
 
@@ -146,7 +176,7 @@ class NuviaToonExtension implements NuviaToonImplementation {
       if (!parsed) continue;
       items.push({
         type:
-          section.id === "views"
+          section.id === "popular"
             ? "featuredCarouselItem"
             : "simpleCarouselItem",
         mangaId: parsed.mangaId,
@@ -171,9 +201,9 @@ class NuviaToonExtension implements NuviaToonImplementation {
     const page = (metadata as { page?: number })?.page ?? 1;
     const titleQuery = (query.title || "").trim();
 
-    let url = `${API_URL}/series?per_page=${PER_PAGE}&page=${page}`;
+    let url = `${API_URL}/comics?page=${page}&pageSize=${PER_PAGE}`;
     if (titleQuery) url += `&q=${encodeURIComponent(titleQuery)}`;
-    url += `&sort=views&dir=desc`;
+    url += `&sort=popular`;
 
     const response = await this.fetchJson<PaginatedResponse>(url);
     const list = response.data ?? [];
@@ -200,18 +230,24 @@ class NuviaToonExtension implements NuviaToonImplementation {
 
   async getMangaDetails(mangaId: string): Promise<SourceManga> {
     const slug = this.safeDecode(mangaId);
-    const series = await this.fetchJson<SeriesDto>(
-      `${API_URL}/series/${slug}`,
+    const detail = await this.fetchJson<{ data?: ComicDto }>(
+      `${API_URL}/comics/${encodeURIComponent(slug)}`,
     );
+    const series = detail.data ?? {};
 
-    const genres = (series.genres ?? []).filter((g) => g.length > 0);
+    const genreNames = [
+      ...(series.type ? [series.type.toLowerCase()] : []),
+      ...(series.genres ?? []).map((g) => g.name ?? ""),
+    ]
+      .filter((g) => g.length > 0)
+      .map((g) => g.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "));
     const tagGroups: TagSection[] =
-      genres.length > 0
+      genreNames.length > 0
         ? [
             {
               id: "genres",
               title: "Genres",
-              tags: genres.map((g) => ({
+              tags: genreNames.map((g) => ({
                 id: g.toLowerCase().replace(/\s+/g, "-"),
                 title: g,
               })),
@@ -219,60 +255,84 @@ class NuviaToonExtension implements NuviaToonImplementation {
           ]
         : [];
 
+    const synopsisParts: string[] = [];
+    if ((series.ratingCount ?? 0) > 0 && typeof series.ratingAvg === "number") {
+      synopsisParts.push(
+        `Rating: ${series.ratingAvg.toFixed(1).replace(/\.0$/, "")}/5 (${series.ratingCount} ratings)`,
+      );
+    }
+    if (series.description) synopsisParts.push(series.description);
+    const alts = (series.altTitles ?? []).filter((a) => a);
+    if (alts.length > 0) {
+      synopsisParts.push(`Associated Name(s):\n${alts.map((a) => `- ${a}`).join("\n")}`);
+    }
+
     return {
       mangaId,
       mangaInfo: {
         primaryTitle: series.title ?? slug,
-        secondaryTitles: [],
-        thumbnailUrl: series.cover_url ?? "",
+        secondaryTitles: alts,
+        thumbnailUrl: series.coverUrl ?? series.coverThumbUrl ?? "",
         author: series.author ?? undefined,
         artist: series.artist ?? undefined,
-        synopsis: series.description ?? "",
+        synopsis: synopsisParts.join("\n\n"),
         contentRating: ContentRating.EVERYONE,
-        status: this.parseStatus(series.status),
+        status: this.parseStatus(series.seriesStatus),
         tagGroups,
-        shareUrl: `${BASE_URL}/series/${slug}`,
+        shareUrl: `${BASE_URL}/comics/${slug}`,
       },
     };
   }
 
   async getChapters(sourceManga: SourceManga): Promise<Chapter[]> {
     const slug = this.safeDecode(sourceManga.mangaId);
-    const chapters = await this.fetchJson<ChapterDto[]>(
-      `${API_URL}/series/${slug}/chapters`,
+    const detail = await this.fetchJson<{ data?: ComicDto }>(
+      `${API_URL}/comics/${encodeURIComponent(slug)}`,
     );
+    const hideLocked = getHideLocked();
 
     const result: Chapter[] = [];
-    for (const chap of chapters) {
+    for (const chap of detail.data?.chapters ?? []) {
       if (!chap.id) continue;
+      const locked = (chap.priceCoins ?? 0) > 0;
+      if (locked && hideLocked) continue;
       const numberString =
         chap.number != null ? String(chap.number).replace(/\.0$/, "") : "";
-      const name = chap.title || `Chapter ${numberString}`.trim();
+      const base = chap.title?.trim() || `Chapter ${numberString}`.trim();
       result.push({
+        // Same id shape as the pre-rewrite port, so libraries carry over.
         chapterId: `${slug}/chapter/${numberString}?id=${chap.id}`,
         sourceManga,
-        title: name,
+        title: locked ? `🔒 ${base}` : base,
         volume: 0,
         chapNum: chap.number ?? -1,
-        publishDate: this.parseDate(chap.created_at),
+        publishDate: this.parseDate(chap.publishedAt),
         langCode: "🇬🇧",
       });
     }
-    // Upstream reverses the API order (API returns newest-first data set).
-    return result.reverse();
+    return result;
   }
 
   async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
     const decoded = this.safeDecode(chapter.chapterId);
     const id = decoded.split("id=")[1] ?? "";
-    const pageDtos = await this.fetchJson<PageDto[]>(
-      `${API_URL}/chapters/${id}/pages`,
-    );
-
-    const pages: string[] = [];
-    for (const dto of pageDtos) {
-      if (dto.image_url) pages.push(dto.image_url);
+    const [response, data] = await Application.scheduleRequest({
+      url: `${API_URL}/comic-chapters/${id}/content`,
+      method: "GET",
+    });
+    if (response.status === 402) {
+      throw new Error("This chapter costs coins. Log in via WebView and unlock it on the site to read.");
     }
+    if (response.status >= 400) {
+      throw new Error(`Could not load chapter pages (HTTP ${response.status})`);
+    }
+    const json = JSON.parse(Application.arrayBufferToUTF8String(data)) as {
+      data?: { pages?: PageDto[] };
+    };
+    const pages = (json.data?.pages ?? [])
+      .filter((p): p is PageDto & { url: string } => !!p.url)
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .map((p) => p.url);
 
     return {
       id: chapter.chapterId,
@@ -282,7 +342,7 @@ class NuviaToonExtension implements NuviaToonImplementation {
   }
 
   getMangaShareUrl(mangaId: string): string {
-    return `${BASE_URL}/series/${this.safeDecode(mangaId)}`;
+    return `${BASE_URL}/comics/${this.safeDecode(mangaId)}`;
   }
 
   async cloudflareBypassCompleted(
@@ -302,20 +362,20 @@ class NuviaToonExtension implements NuviaToonImplementation {
   // ---- helpers ----
 
   private itemFromDto(
-    series: SeriesDto,
+    series: ComicDto,
   ): { mangaId: string; imageUrl: string; title: string } | undefined {
     if (!series.slug) return undefined;
     return {
       mangaId: this.toSafeId(series.slug),
-      imageUrl: series.cover_url ?? "",
+      imageUrl: series.coverThumbUrl ?? series.coverUrl ?? "",
       title: series.title ?? series.slug,
     };
   }
 
   private hasNextPage(meta?: Meta): boolean {
     if (!meta) return false;
-    const current = meta.current_page ?? 1;
-    const last = meta.last_page ?? current;
+    const current = meta.page ?? 1;
+    const last = meta.totalPages ?? current;
     return current < last;
   }
 
@@ -330,8 +390,7 @@ class NuviaToonExtension implements NuviaToonImplementation {
 
   private parseDate(value?: string | null): Date {
     if (!value) return new Date(0);
-    const str = value.split(".")[0] + "Z";
-    const date = new Date(str);
+    const date = new Date(value);
     return isNaN(date.getTime()) ? new Date(0) : date;
   }
 

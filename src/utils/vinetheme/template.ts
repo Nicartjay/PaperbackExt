@@ -317,7 +317,7 @@ export class VineThemeExtension implements VineThemeImplementation {
 
     const info: string[] = [];
     if (typeof series.rating === "number" && series.rating > 0) {
-      info.push(`Rating: ${series.rating}`);
+      info.push(`Rating: ${series.rating.toFixed(1)}`);
     }
     if (series.type) info.push(`Type: ${series.type}`);
     if (series.origin) info.push(`Origin: ${series.origin}`);
@@ -398,7 +398,12 @@ export class VineThemeExtension implements VineThemeImplementation {
     const decoded = this.safeDecode(chapter.chapterId);
     const url = `${this.baseUrl}/series/comic/${decoded.replace("/", "/chapter/")}`;
     const body = await this.fetchRsc(url);
-    const obj = findRscObject(body, (o) => "chapter" in o);
+    // Upstream #20012: other objects on the page also carry a `chapter` key
+    // (prev/next links); only the one that holds `pages` is the reader payload.
+    const obj = findRscObject(body, (o) => {
+      const ch = o["chapter"];
+      return ch !== null && typeof ch === "object" && "pages" in (ch as object);
+    });
     const inner = obj?.chapter as { pages?: unknown } | undefined;
     const rawPages = Array.isArray(inner?.pages) ? inner.pages : [];
 

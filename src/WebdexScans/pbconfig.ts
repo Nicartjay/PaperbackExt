@@ -4,7 +4,7 @@ export default {
   name: "Webdex Scans",
   description:
     "Webdex Scans - HTML/JSON-API source (webdexscans.com). Converted from keiyoushi.",
-  version: "1.4.54.1",
+  version: "1.4.55.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

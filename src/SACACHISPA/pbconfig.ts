@@ -3,8 +3,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "SACACHISPA",
   description:
-    "SACACHISPA - HTML/JSON-API webtoon source (sacachispa.site). Converted from keiyoushi.",
-  version: "1.4.2.1",
+    "SACACHISPA - JSON API source (sacachispa.site). Converted from keiyoushi.",
+  version: "1.4.3.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,
@@ -13,6 +13,7 @@ export default {
     SourceIntents.SEARCH_RESULT_PROVIDING,
     SourceIntents.CHAPTER_PROVIDING,
     SourceIntents.CLOUDFLARE_BYPASS_PROVIDING,
+    SourceIntents.SETTINGS_FORM_PROVIDING,
   ],
   badges: [{ label: "Mature", textColor: "#FFFFFF", backgroundColor: "#C62828" }],
   developers: [{ name: "nicartjay" }, { name: "keiyoushi" }],

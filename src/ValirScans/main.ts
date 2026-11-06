@@ -389,7 +389,12 @@ export class ValirScansExtension implements ValirScansImplementation {
 
     const flight = findRscObject(
       body,
-      (obj) => typeof obj.chapter === "object" && obj.chapter !== null,
+      // Upstream #20012: other objects on the page also carry a `chapter` key;
+      // only the reader payload's `chapter` holds `pages`.
+      (obj) => {
+        const ch = obj.chapter;
+        return typeof ch === "object" && ch !== null && "pages" in ch;
+      },
     );
 
     const pages: string[] = [];

@@ -4,7 +4,7 @@ export default {
   name: "Goda",
   description:
     "Goda - HTML scraper source (manhuascans.org). Converted from keiyoushi.",
-  version: "1.4.3.1",
+  version: "1.4.4.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

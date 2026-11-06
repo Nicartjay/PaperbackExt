@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Eva Scans",
-  description: "Eva Scans - MangaThemesia source (evascans.org). Converted from keiyoushi.",
-  version: "1.4.35.3",
+  description: "Eva Scans - MangaThemesia source (evascans.net). Converted from keiyoushi.",
+  version: "1.4.35.4",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

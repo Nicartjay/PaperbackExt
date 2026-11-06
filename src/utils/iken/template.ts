@@ -80,7 +80,7 @@ interface IkenChapter {
   title?: string | null;
   createdAt: string;
   updatedAt?: string;
-  chapterStatus: string;
+  chapterStatus?: string | null;
   isLocked?: boolean;
   isTimeLocked?: boolean;
   price?: number | null;
@@ -543,12 +543,14 @@ export class IkenExtension implements IkenImplementation {
     const seriesSlug = post.slug ?? fallbackSlug;
 
     for (const ch of post.chapters ?? []) {
-      // Only PUBLIC chapters. `isAccessible` was dropped upstream as
-      // unreliable (keiyoushi PR #18064); locked-ness alone now decides
-      // visibility and the lock marker.
-      const isPublic = ch.chapterStatus === "PUBLIC";
+      // Upstream filters on locked-ness alone (`isAccessible` was dropped as
+      // unreliable, keiyoushi PR #18064). `chapterStatus` is not sent by the
+      // `/api/chapters` endpoint at all, so requiring it emptied every list;
+      // only skip a chapter the API explicitly marks as non-public.
+      const status = ch.chapterStatus;
+      if (typeof status === "string" && status !== "PUBLIC") continue;
       const isLocked = this.isChapterLocked(ch);
-      if (!isPublic || (isLocked && !showLocked)) continue;
+      if (isLocked && !showLocked) continue;
 
       const chSeriesSlug = ch.mangaPost?.slug ?? seriesSlug;
       const chapterId = this.toSafeId(`/series/${chSeriesSlug}/${ch.slug}#${ch.id}`);
