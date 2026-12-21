@@ -1,11 +1,9 @@
 import { ContentRating } from "@paperback/types";
-import { MadaraExtension } from "../utils/madara/template";
+import { ZinMangaArtExtension } from "../utils/zinmangaart/template";
 
-export const ZinmangaNet = new MadaraExtension({
+export const ZinmangaNet = new ZinMangaArtExtension({
   name: "Zinmanga.net",
-  baseUrl: "https://zinmanga.net",
-  useNewChapterEndpoint: false,
-  contentRating: ContentRating.EVERYONE,
+  baseUrl: "https://www.zinmanga.net",
+  contentRating: ContentRating.MATURE,
   langCode: "🇬🇧",
-  filterNonMangaItems: false,
 });

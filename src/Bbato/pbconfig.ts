@@ -3,8 +3,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Bbato",
   description:
-    "Bbato - HTML scraper source (bbato.com). Converted from keiyoushi.",
-  version: "1.4.3.1",
+    "Bbato - HTML scraper source (bato1.co.uk). Converted from keiyoushi.",
+  version: "1.4.6.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

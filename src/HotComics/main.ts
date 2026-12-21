@@ -3,7 +3,7 @@ import { HotComicsExtension } from "../utils/hotcomics/template";
 
 export const HotComics = new HotComicsExtension({
   name: "HotComics",
-  baseUrl: "https://hotcomics.me",
+  baseUrl: "https://hotcomics.io",
   browseList: [
     {
       "id": "en",

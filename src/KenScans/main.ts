@@ -1,10 +1,3 @@
-import { ContentRating } from "@paperback/types";
-import { IkenExtension } from "../utils/iken/template";
+import { RenascansExtension } from "../utils/renascans/template";
 
-export const KenScans = new IkenExtension({
-  name: "Ken Scans",
-  baseUrl: "https://kencomics.com",
-  apiUrl: "https://api.kencomics.com",
-  contentRating: ContentRating.EVERYONE,
-  langCode: "🇬🇧",
-});
+export const KenScans = new RenascansExtension("https://kencomics.com");

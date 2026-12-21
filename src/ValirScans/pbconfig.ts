@@ -4,7 +4,7 @@ export default {
   name: "Valir Scans",
   description:
     "Valir Scans - Next.js (RSC) HTML source (valirscans.org). Converted from keiyoushi.",
-  version: "1.4.31.1",
+  version: "1.4.31.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

@@ -87,6 +87,6 @@ class AsmodeusScansExtension extends KeyoappV2Extension {
 export const AsmodeusScans = new AsmodeusScansExtension({
   name: "Asmodeus Scans",
   baseUrl: "https://asmotoon.com",
-  contentRating: ContentRating.EVERYONE,
+  contentRating: ContentRating.MATURE,
   langCode: "🇬🇧",
 });

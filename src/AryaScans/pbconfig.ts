@@ -4,7 +4,7 @@ export default {
   name: "BrainRotComics",
   description:
     "BrainRotComics - Madara source (brainrotcomics.com). Converted from keiyoushi.",
-  version: "1.4.61.1",
+  version: "1.4.61.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

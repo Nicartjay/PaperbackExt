@@ -2,11 +2,11 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Mist Scans",
-  description: "Mist Scans - Keyoapp source (mistscans.com). Converted from keiyoushi.",
-  version: "1.4.25.1",
+  description: "Mist Scans - KeyoappV2 source (mistscans.to). Converted from keiyoushi.",
+  version: "1.4.25.2",
   icon: "icon.png",
   language: "en",
-  contentRating: ContentRating.EVERYONE,
+  contentRating: ContentRating.MATURE,
   capabilities: [
     SourceIntents.DISCOVER_SECTION_PROVIDING,
     SourceIntents.SEARCH_RESULT_PROVIDING,
@@ -15,6 +15,7 @@ export default {
     SourceIntents.SETTINGS_FORM_PROVIDING,
   ],
   badges: [
+    { label: "Mature", textColor: "#FFFFFF", backgroundColor: "#C62828" },
     { label: "Keyoapp", textColor: "#FFFFFF", backgroundColor: "#6A1B9A" },
   ],
   developers: [

@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Siren Scans",
-  description: "Siren Scans - Keyoapp source (sirenscans.com). Converted from keiyoushi.",
-  version: "1.4.25.1",
+  description: "Siren Scans - Keyoapp source (sirenscans.net). Converted from keiyoushi.",
+  version: "1.4.35.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

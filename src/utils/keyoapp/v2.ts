@@ -69,7 +69,7 @@ export class KeyoappV2Extension extends KeyoappExtension {
           metadata: undefined,
         });
       });
-      const next = $('button[aria-label="Next recently updated page"]:not([disabled])').length > 0;
+      const next = $('button[aria-label^="Next"][aria-label*="recently updated" i]:not([disabled])').length > 0;
       return { items, metadata: next ? { page: page + 1 } : undefined };
     }
 
@@ -177,7 +177,10 @@ export class KeyoappV2Extension extends KeyoappExtension {
   }
 
   override async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
-    const $ = await this.load(`${this.baseUrl}/${this.slugOf(chapter.chapterId)}`);
+    // Older V1 installs saved /chapter/<id>; those URLs still redirect on V2.
+    const path = chapter.chapterId.replace(/^\/+/, "");
+    const id = path.startsWith("chapter/") ? path : this.slugOf(path);
+    const $ = await this.load(`${this.baseUrl}/${id}`);
     const pages = $("#strip-reader img.reader-page")
       .map((_, img) => this.abs($(img).attr("src") || $(img).attr("data-src") || ""))
       .get()

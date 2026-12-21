@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Lagoon Scans",
-  description: "Lagoon Scans - MangaThemesia source (lagoonscans.com). Converted from keiyoushi.",
-  version: "1.4.32.4",
+  description: "Lagoon Scans - MangaThemesia source (lagoonscans.net). Converted from keiyoushi.",
+  version: "1.4.32.5",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

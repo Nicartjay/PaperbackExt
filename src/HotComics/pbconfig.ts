@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "HotComics",
-  description: "HotComics - HotComics source (hotcomics.me). Converted from keiyoushi.",
-  version: "1.4.3.3",
+  description: "HotComics - HotComics source (hotcomics.io). Converted from keiyoushi.",
+  version: "1.4.3.4",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

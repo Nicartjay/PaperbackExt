@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "AP Comics",
   description: "AP Comics - Madara source (apcomics.org). Converted from keiyoushi.",
-  version: "1.4.58.1",
+  version: "1.4.58.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

@@ -1,10 +1,10 @@
 import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
-  name: "Toonily.me",
+  name: "ToonTop",
   description:
-    "Toonily.me - MangaK theme source (toontop.io). Converted from keiyoushi.",
-  version: "1.4.7.1",
+    "ToonTop (formerly Toonily.me) - MangaK theme source (toontop.io). Converted from keiyoushi.",
+  version: "1.4.7.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

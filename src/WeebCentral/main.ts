@@ -364,9 +364,12 @@ export class WeebCentralExtension implements WeebCentralImplementation {
     const chapters: Chapter[] = [];
     const seen = new Set<string>();
     // The listing is in descending order (newest first).
-    const anchors = $("div[x-data] > a");
-    const total = anchors.length;
-    anchors.each((index, element) => {
+    const anchors = $("div[x-data] > a[href]");
+    const chapterName = (element: (typeof anchors)[number]) =>
+      $(element).find("span.flex > span").first().text().trim();
+    // A mixed list needs one numbering scheme for every season.
+    const useIndexing = anchors.toArray().some((element) => SEASON_REGEX.test(chapterName(element)));
+    anchors.each((_, element) => {
       const el = $(element);
       const href = el.attr("href") || "";
       if (!href) return;
@@ -374,7 +377,7 @@ export class WeebCentralExtension implements WeebCentralImplementation {
       if (!chapterId || seen.has(chapterId)) return;
       seen.add(chapterId);
 
-      const name = el.find("span.flex > span").first().text().trim();
+      const name = chapterName(element);
       const dateText = el.find("time[datetime]").first().attr("datetime");
 
       // Upstream #18165: when a chapter title carries a season marker
@@ -382,9 +385,7 @@ export class WeebCentralExtension implements WeebCentralImplementation {
       // the season, not the chapter, so naive parsing collapses every season
       // onto the same number. Fall back to the item's position in the
       // descending list instead.
-      const chapNum = SEASON_REGEX.test(name)
-        ? total - index
-        : this.parseChapterNumber(name);
+      const chapNum = this.parseChapterNumber(name);
 
       chapters.push({
         chapterId,
@@ -397,6 +398,9 @@ export class WeebCentralExtension implements WeebCentralImplementation {
       });
     });
 
+    if (useIndexing) {
+      chapters.forEach((chapter, index) => { chapter.chapNum = chapters.length - index; });
+    }
     return chapters;
   }
 

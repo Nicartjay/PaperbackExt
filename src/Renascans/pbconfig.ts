@@ -4,7 +4,7 @@ export default {
   name: "Renascans",
   description:
     "Renascans - JSON API source (renascans.net). Converted from keiyoushi.",
-  version: "1.4.30.1",
+  version: "1.4.30.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

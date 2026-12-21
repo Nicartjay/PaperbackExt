@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Genz Toons",
-  description: "Genz Toons - Keyoapp source (genztoons.org). Converted from keiyoushi.",
-  version: "1.4.57.1",
+  description: "Genz Toons - KeyoappV2 source (genztoons.net). Converted from keiyoushi.",
+  version: "1.4.57.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

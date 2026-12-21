@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Athrea Scans",
   description: "Athrea Scans - MangaThemesia source (athreascans.com). Converted from keiyoushi.",
-  version: "1.4.33.4",
+  version: "1.4.33.5",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

@@ -1,7 +1,7 @@
 import { ContentRating } from "@paperback/types";
-import { KeyoappExtension } from "../utils/keyoapp/template";
+import { KeyoappV2Extension } from "../utils/keyoapp/v2";
 
-export const KaizenScan = new KeyoappExtension({
+export const KaizenScan = new KeyoappV2Extension({
   name: "Kaizen Scan",
   baseUrl: "https://kaizenscan.com",
   contentRating: ContentRating.MATURE,

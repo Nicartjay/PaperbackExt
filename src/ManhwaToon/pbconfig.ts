@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Manhwa Toon",
-  description: "Manhwa Toon - Madara source (www.manhwatoon.me). Converted from keiyoushi.",
-  version: "1.4.60.1",
+  description: "Manhwa Toon - Madara source (www.manhwatoon.com). Converted from keiyoushi.",
+  version: "1.4.60.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

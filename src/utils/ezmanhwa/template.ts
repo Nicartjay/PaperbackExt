@@ -79,6 +79,7 @@ interface EZManhwaChapter {
   title?: string | null;
   requiresPurchase?: boolean;
   createdAt?: string | null;
+  becameFreeAt?: string | null;
 }
 
 interface EZManhwaChapterListResponse {
@@ -454,7 +455,7 @@ export class EZManhwaExtension implements EZManhwaImplementation {
             typeof ch.number === "number" && !isNaN(ch.number)
               ? ch.number
               : -1,
-          publishDate: this.parseDate(ch.createdAt ?? ""),
+          publishDate: this.parseDate(ch.becameFreeAt ?? ch.createdAt ?? ""),
           langCode: this.langCode,
         });
       }

@@ -2,11 +2,11 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Zinmanga.net",
-  description: "Zinmanga.net - Madara source (zinmanga.net). Converted from keiyoushi.",
-  version: "1.4.61.1",
+  description: "Zinmanga.net - ZinManga.art source (www.zinmanga.net). Converted from keiyoushi.",
+  version: "1.4.64.1",
   icon: "icon.png",
   language: "en",
-  contentRating: ContentRating.EVERYONE,
+  contentRating: ContentRating.MATURE,
   capabilities: [
     SourceIntents.DISCOVER_SECTION_PROVIDING,
     SourceIntents.SEARCH_RESULT_PROVIDING,
@@ -15,10 +15,8 @@ export default {
     SourceIntents.SETTINGS_FORM_PROVIDING,
   ],
   badges: [
-    { label: "Madara", textColor: "#FFFFFF", backgroundColor: "#2E7D32" },
+    { label: "ZinManga.art", textColor: "#FFFFFF", backgroundColor: "#AD1457" },
+    { label: "Mature", textColor: "#FFFFFF", backgroundColor: "#C62828" },
   ],
-  developers: [
-    { name: "nicartjay" },
-    { name: "keiyoushi" },
-  ],
+  developers: [{ name: "nicartjay" }, { name: "keiyoushi" }],
 } satisfies ExtensionInfo;

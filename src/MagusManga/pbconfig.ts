@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Magus Manga",
-  description: "Magus Manga - Iken source (magustoon.org). Converted from keiyoushi.",
-  version: "1.4.75.1",
+  description: "Magus Manga - Public API source (magustoon.org). Converted from keiyoushi.",
+  version: "1.4.76.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,
@@ -11,11 +11,10 @@ export default {
     SourceIntents.DISCOVER_SECTION_PROVIDING,
     SourceIntents.SEARCH_RESULT_PROVIDING,
     SourceIntents.CHAPTER_PROVIDING,
-    SourceIntents.CLOUDFLARE_BYPASS_PROVIDING,
     SourceIntents.SETTINGS_FORM_PROVIDING,
   ],
   badges: [
-    { label: "Iken", textColor: "#FFFFFF", backgroundColor: "#AD1457" },
+    { label: "Public API", textColor: "#FFFFFF", backgroundColor: "#AD1457" },
   ],
   developers: [
     { name: "nicartjay" },

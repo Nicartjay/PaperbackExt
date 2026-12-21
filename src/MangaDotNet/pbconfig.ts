@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from '@paperback/types'
 
 export default {
     name: 'MangaDot',
-    description: 'MangaDot - custom source (mangadot.net). Converted from keiyoushi.',
-    version: "1.4.29.1",
+    description: 'MangaDot - custom source (mangadot.to). Converted from keiyoushi.',
+    version: "1.4.29.2",
     icon: 'icon.png',
     language: 'en',
     contentRating: ContentRating.MATURE,

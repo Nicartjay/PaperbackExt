@@ -33,6 +33,7 @@ import * as htmlparser2 from "htmlparser2";
 import { VyvyMangaSearchForm, VyvyMangaSearchMeta } from "./forms";
 
 const BASE_URL = "https://mangavyvy.net";
+const WEBSITE_HOSTS = ["mangavyvy.net", "mangavyvy.com"];
 
 interface VyvyMangaMetadata {
   page?: number;
@@ -92,6 +93,13 @@ export class VyvyMangaExtension implements VyvyMangaImplementation {
     this.requestManager.registerInterceptor();
     this.cookieStorageInterceptor.registerInterceptor();
     this.globalRateLimiter.registerInterceptor();
+    this.setLayoutPreference();
+  }
+
+  private setLayoutPreference(): void {
+    for (const domain of WEBSITE_HOSTS) {
+      this.cookieStorageInterceptor.setCookie({ name: "design", value: "v2", domain, path: "/" });
+    }
   }
 
   // ----------------------------------------------------------------
@@ -249,25 +257,25 @@ export class VyvyMangaExtension implements VyvyMangaImplementation {
 
     const title = $("h1").first().text().trim() || this.safeDecode(mangaId);
     const thumbnailUrl = this.absoluteUrl(
-      $(".img-manga img").first().attr("src") || "",
+      $("img.manga-cover-main, .img-manga img").first().attr("src") || "",
     );
     const synopsis = $(".summary > .content").first().text().trim();
-    const author = $(".pre-title:contains(Author) ~ a")
+    const author = $("dt:contains(Author) + dd a, .pre-title:contains(Author) ~ a")
       .map((_, el) => $(el).text().trim())
       .get()
       .filter((a) => a.length > 0)
       .join(", ");
-    const artist = $(".pre-title:contains(Artist) ~ a")
+    const artist = $("dt:contains(Artist) + dd a, .pre-title:contains(Artist) ~ a")
       .map((_, el) => $(el).text().trim())
       .get()
       .filter((a) => a.length > 0)
       .join(", ");
-    const statusText = $(".pre-title:contains(Status) ~ span:not(.space)")
+    const statusText = $("dt:contains(Status) + dd, .pre-title:contains(Status) ~ span:not(.space)")
       .first()
       .text()
       .trim();
 
-    const genres = $(".pre-title:contains(Genres) ~ a")
+    const genres = $("dt:contains(Genres) + dd a, .pre-title:contains(Genres) ~ a")
       .map((_, el) => $(el).text().trim())
       .get()
       .filter((g) => g.length > 0);
@@ -288,7 +296,8 @@ export class VyvyMangaExtension implements VyvyMangaImplementation {
       mangaId,
       mangaInfo: {
         primaryTitle: title,
-        secondaryTitles: [],
+        secondaryTitles: $("h1.title + p").first().text().split(/[,;]/).map((name) => name.trim())
+          .filter((name) => !!name && name !== title),
         thumbnailUrl,
         author: author || undefined,
         artist: artist || undefined,
@@ -314,15 +323,17 @@ export class VyvyMangaExtension implements VyvyMangaImplementation {
       const el = $(element);
       const href = el.attr("href") || "";
       if (!href) return;
-      const name = el.find("span").first().text().trim();
-      const dateText = el.find("> p").first().text().trim();
+      const name = [el.find(".v2-ch-vol").text().trim(), el.find(".v2-ch-name").text().trim()].filter(Boolean).join(" ") ||
+        el.find("span").first().text().trim();
+      const dateText = el.find(".v2-ch-date, > p").first().text().trim();
+      const label = el.attr("id")?.match(/^chapter-(\d+(?:\.\d+)?)$/)?.[1];
 
       chapters.push({
         chapterId: this.parsePath(href),
         sourceManga,
         title: name,
         volume: 0,
-        chapNum: this.parseChapterNumber(name),
+        chapNum: label ? Number(label) : this.parseChapterNumber(name),
         publishDate: this.parseChapterDate(dateText),
         langCode: "🇬🇧",
       });
@@ -364,7 +375,7 @@ export class VyvyMangaExtension implements VyvyMangaImplementation {
       imageUrl: string;
     }) => void,
   ): void {
-    $(".comic-item").each((_, element) => {
+    $(".book-list .comic-card > a, .comic-item").each((_, element) => {
       const el = $(element);
       const parsed = this.parseListItem($, el);
       if (parsed) cb(parsed);
@@ -375,13 +386,12 @@ export class VyvyMangaExtension implements VyvyMangaImplementation {
     $: CheerioAPI,
     el: Cheerio<AnyNode>,
   ): { mangaId: string; title: string; imageUrl: string } | undefined {
-    const link = el.find("a").first();
+    const link = el.is("a") ? el : el.find("a").first();
     const href = link.attr("href") || "";
-    const title = el.find(".comic-title").first().text().trim();
+    const title = el.find("h3, .comic-title").first().text().trim();
     if (!href || !title) return undefined;
-    const imageUrl = this.absoluteUrl(
-      el.find(".comic-image img.image.lozad").first().attr("data-src") || "",
-    );
+    const cover = el.find("img.v2-cover, .comic-image img.image.lozad").first();
+    const imageUrl = this.absoluteUrl(cover.attr("data-src") || cover.attr("src") || "");
     return { mangaId: this.parsePath(href), title, imageUrl };
   }
 
@@ -476,6 +486,7 @@ export class VyvyMangaExtension implements VyvyMangaImplementation {
       if (cookie.expires && cookie.expires.getTime() <= Date.now()) continue;
       this.cookieStorageInterceptor.setCookie(cookie);
     }
+    this.setLayoutPreference();
   }
 
   async fetchCheerio(request: Request): Promise<CheerioAPI> {

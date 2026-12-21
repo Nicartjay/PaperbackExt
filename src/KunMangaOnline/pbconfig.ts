@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Kun Manga Online",
-  description: "Kun Manga Online - Madara source (www.kunmanga.online). Converted from keiyoushi.",
-  version: "1.4.61.1",
+  description: "Kun Manga Online - ZinManga.art source (www.kunmanga.online). Converted from keiyoushi.",
+  version: "1.4.64.1",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,
@@ -15,11 +15,8 @@ export default {
     SourceIntents.SETTINGS_FORM_PROVIDING,
   ],
   badges: [
-    { label: "Madara", textColor: "#FFFFFF", backgroundColor: "#2E7D32" },
+    { label: "ZinManga.art", textColor: "#FFFFFF", backgroundColor: "#AD1457" },
     { label: "Mature", textColor: "#FFFFFF", backgroundColor: "#C62828" },
   ],
-  developers: [
-    { name: "nicartjay" },
-    { name: "keiyoushi" },
-  ],
+  developers: [{ name: "nicartjay" }, { name: "keiyoushi" }],
 } satisfies ExtensionInfo;

@@ -3,7 +3,7 @@ import { MangaThemesiaExtension } from "../utils/mangathemesia/template";
 
 export const LagoonScans = new MangaThemesiaExtension({
   name: "Lagoon Scans",
-  baseUrl: "https://lagoonscans.com",
+  baseUrl: "https://lagoonscans.net",
   mangaUrlDirectory: "/manga",
   contentRating: ContentRating.EVERYONE,
   langCode: "🇬🇧",

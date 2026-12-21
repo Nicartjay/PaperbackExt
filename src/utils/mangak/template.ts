@@ -119,6 +119,7 @@ interface InitialMangaDto {
 
 interface InitialChapterDto {
   images?: string[];
+  pages?: { url?: string }[];
 }
 
 interface PageProps {
@@ -556,14 +557,13 @@ export class MangaKExtension implements MangaKImplementation {
     const $ = await this.fetchCheerio({ url, method: "GET" });
 
     const pageProps = this.extractPageProps($);
-    const images = pageProps?.initialChapter?.images;
-    if (!images) {
-      throw new Error("Could not find chapter images");
-    }
-
-    const pages = images
-      .map((img) => this.absoluteUrl(img))
-      .filter((img) => img.length > 0);
+    const initialChapter = pageProps?.initialChapter;
+    const pages = (initialChapter?.images?.length
+      ? initialChapter.images
+      : initialChapter?.pages?.map((page) => page.url ?? "") ?? [])
+      .map((url) => this.absoluteUrl(url))
+      .filter(Boolean);
+    if (!pages.length) throw new Error("Could not find chapter images");
 
     return {
       id: chapter.chapterId,

@@ -28,7 +28,7 @@ import * as cheerio from "cheerio";
 import { CheerioAPI } from "cheerio";
 import * as htmlparser2 from "htmlparser2";
 
-const BASE_URL = "https://w11.1punchman.com";
+const BASE_URL = "https://w21.1punchman.com";
 const MANGA_ID = "/";
 const TITLE = "One Punch Man";
 const THUMBNAIL =
@@ -184,7 +184,7 @@ export class OnePunchMangaOnlineExtension
     const $ = await this.fetchCheerio({ url: BASE_URL, method: "GET" });
 
     const chapters: Chapter[] = [];
-    const elements = $("ul li a[href*='/manga/']").toArray();
+    const elements = $('#ceo_latest_comics_widget-3 a[href*="/manga/"]').toArray();
     const seen = new Set<string>();
     elements.forEach((element, index) => {
       const el = $(element);

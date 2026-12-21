@@ -73,6 +73,13 @@ export interface MadaraConfig {
   baseUrl: string;
   mangaSubString?: string;
   useNewChapterEndpoint?: boolean;
+  chapterEndpoint?: "paged" | "wp-manga-get-chapters";
+  /** Use the site's search route for both browse and search. */
+  catalogPath?: string;
+  catalogQueryParameter?: string;
+  catalogOrderParameter?: string;
+  /** Only read ordinary images and prose from the chapter HTML. */
+  publicPagesOnly?: boolean;
   contentRating?: ContentRating;
   langCode?: string;
 
@@ -84,6 +91,7 @@ export interface MadaraConfig {
    * latest through the `madara_load_more` admin-ajax endpoint instead of
    * page-navigation. */
   useLoadMoreRequest?: boolean;
+  loadMoreTemplate?: string;
   /** Upstream `filterNonMangaItems` (default true): restrict listings to
    * `_wp_manga_chapter_type = manga` in the load-more query. */
   filterNonMangaItems?: boolean;
@@ -100,8 +108,10 @@ export interface MadaraConfig {
   discoverItemSelector?: string;
   /** Anchor selector for search list items (upstream `searchMangaUrlSelector`). */
   searchMangaUrlSelector?: string;
+  catalogThumbnailSelector?: string;
   /** Chapter `<li>` selector (upstream `chapterListSelector`). */
   chapterListSelector?: string;
+  chapterDateSelector?: string;
   /** Suffix appended to a chapter URL. Default `?style=list`; set `""` to drop. */
   chapterUrlSuffix?: string;
   /** Page-image container selector (upstream `pageListParseSelector`). */
@@ -115,6 +125,9 @@ export interface MadaraConfig {
   mangaDetailsThumbnailSelector?: string;
   mangaDetailsAuthorSelector?: string;
   mangaDetailsArtistSelector?: string;
+  mangaDetailsGenreSelector?: string;
+  mangaDetailsTagSelector?: string;
+  mangaDetailsAltNameSelector?: string;
 
   /**
    * Upstream MadaraDex-specific anti-bot scheme. When enabled, the source
@@ -215,16 +228,24 @@ export class MadaraExtension implements MadaraImplementation {
   readonly defaultBaseUrl: string;
   readonly mangaSubString: string;
   readonly useNewChapterEndpoint: boolean;
+  readonly chapterEndpoint?: MadaraConfig["chapterEndpoint"];
+  readonly catalogPath?: string;
+  readonly catalogQueryParameter: string;
+  readonly catalogOrderParameter: string;
+  readonly publicPagesOnly: boolean;
   readonly contentRating: ContentRating;
   readonly langCode: string;
 
   readonly useLoadMoreRequest: boolean;
+  readonly loadMoreTemplate: string;
   readonly filterNonMangaItems: boolean;
   readonly supportsLatest: boolean;
   readonly popularMangaUrlSelector: string;
   readonly discoverItemSelector: string;
   readonly searchMangaUrlSelector: string;
+  readonly catalogThumbnailSelector: string;
   readonly chapterListSelector: string;
+  readonly chapterDateSelector: string;
   readonly chapterUrlSuffix: string;
   readonly pageListSelector: string;
   readonly nextPageSelector: string;
@@ -234,6 +255,9 @@ export class MadaraExtension implements MadaraImplementation {
   readonly mangaDetailsThumbnailSelector?: string;
   readonly mangaDetailsAuthorSelector?: string;
   readonly mangaDetailsArtistSelector?: string;
+  readonly mangaDetailsGenreSelector: string;
+  readonly mangaDetailsTagSelector: string;
+  readonly mangaDetailsAltNameSelector: string;
   readonly mdxAuth: boolean;
 
   /**
@@ -260,10 +284,17 @@ export class MadaraExtension implements MadaraImplementation {
     this.defaultBaseUrl = config.baseUrl.replace(/\/+$/, "");
     this.mangaSubString = config.mangaSubString ?? "manga";
     this.useNewChapterEndpoint = config.useNewChapterEndpoint ?? false;
+    this.chapterEndpoint = config.chapterEndpoint;
+    this.catalogPath = config.catalogPath;
+    this.catalogQueryParameter = config.catalogQueryParameter ?? "s";
+    this.catalogOrderParameter = config.catalogOrderParameter ?? "orderby";
+    this.publicPagesOnly = config.publicPagesOnly ?? false;
     this.contentRating = config.contentRating ?? ContentRating.EVERYONE;
     this.langCode = config.langCode ?? "🇬🇧";
 
     this.useLoadMoreRequest = config.useLoadMoreRequest ?? false;
+    this.loadMoreTemplate =
+      config.loadMoreTemplate ?? "madara-core/content/content-archive";
     this.filterNonMangaItems = config.filterNonMangaItems ?? true;
     this.supportsLatest = config.supportsLatest ?? true;
     this.popularMangaUrlSelector =
@@ -272,7 +303,9 @@ export class MadaraExtension implements MadaraImplementation {
       config.discoverItemSelector ?? "div.page-item-detail, .manga__item";
     this.searchMangaUrlSelector =
       config.searchMangaUrlSelector ?? "div.post-title a";
+    this.catalogThumbnailSelector = config.catalogThumbnailSelector ?? "img";
     this.chapterListSelector = config.chapterListSelector ?? "li.wp-manga-chapter";
+    this.chapterDateSelector = config.chapterDateSelector ?? "span.chapter-release-date";
     this.chapterUrlSuffix = config.chapterUrlSuffix ?? "?style=list";
     this.nextPageSelector =
       config.nextPageSelector ??
@@ -289,6 +322,10 @@ export class MadaraExtension implements MadaraImplementation {
     this.mangaDetailsThumbnailSelector = config.mangaDetailsThumbnailSelector;
     this.mangaDetailsAuthorSelector = config.mangaDetailsAuthorSelector;
     this.mangaDetailsArtistSelector = config.mangaDetailsArtistSelector;
+    this.mangaDetailsGenreSelector = config.mangaDetailsGenreSelector ?? "div.genres-content a";
+    this.mangaDetailsTagSelector = config.mangaDetailsTagSelector ?? "div.tags-content a";
+    this.mangaDetailsAltNameSelector = config.mangaDetailsAltNameSelector ??
+      "div.post-content_item:contains(Alternative) div.summary-content";
     this.mdxAuth = config.mdxAuth ?? false;
 
     this.requestManager = new MadaraInterceptor(
@@ -448,6 +485,22 @@ export class MadaraExtension implements MadaraImplementation {
         },
         body: this.loadMoreBody(page, orderBy),
       });
+    } else if (this.catalogPath !== undefined) {
+      const { items, metadata: next } = await this.getSearchResults(
+        { title: "", metadata: undefined },
+        { page, searchCollectedIds: metadata?.searchCollectedIds ?? [] },
+        { id: orderBy, label: orderBy },
+      );
+      return {
+        items: items.map(({ mangaId, imageUrl, title }) => ({
+          type: itemType,
+          mangaId,
+          imageUrl,
+          title,
+          metadata: undefined,
+        })),
+        metadata: next,
+      };
     } else {
       const builder = new URLBuilder(this.baseUrl).addPath(this.mangaSubString);
       if (page > 1) {
@@ -465,7 +518,7 @@ export class MadaraExtension implements MadaraImplementation {
       const title = titleLink.text().trim() || titleLink.attr("title") || "";
       const href = titleLink.attr("href") || "";
       const mangaId = this.parseMangaId(href);
-      const image = this.imageFromElement(unit.find("img").first());
+      const image = this.imageFromElement(unit.find(this.catalogThumbnailSelector).first());
 
       if (title && mangaId && !collectedIds.includes(mangaId)) {
         collectedIds.push(mangaId);
@@ -518,7 +571,7 @@ export class MadaraExtension implements MadaraImplementation {
     const params: [string, string][] = [
       ["action", "madara_load_more"],
       ["page", (page - 1).toString()],
-      ["template", "madara-core/content/content-archive"],
+      ["template", this.loadMoreTemplate],
       ["vars[orderby]", orderbyVar],
       ["vars[paged]", "1"],
     ];
@@ -596,7 +649,8 @@ export class MadaraExtension implements MadaraImplementation {
     // With no query term and no filters, browse the full manga listing
     // (same endpoint as the "Latest Updates" discover section) instead of
     // returning nothing. This mirrors how a bare search behaves elsewhere.
-    const browseAll = !titleQuery && !hasFilters;
+    const browseAll =
+      this.catalogPath === undefined && !titleQuery && !hasFilters;
 
     // The sorting dropdown (getSortingOptions) takes precedence over the
     // advanced-form orderBy when the user picks a non-empty value.
@@ -615,12 +669,12 @@ export class MadaraExtension implements MadaraImplementation {
       }
       builder.addQuery("m_orderby", effectiveOrderBy || "latest");
     } else {
+      if (this.catalogPath) builder.addPath(this.catalogPath);
       if (page > 1) {
         builder.addPath("page").addPath(page.toString());
       }
-      builder
-        .addQuery("s", encodeURIComponent(titleQuery))
-        .addQuery("post_type", "wp-manga");
+      builder.addQuery(this.catalogQueryParameter, encodeURIComponent(titleQuery));
+      if (this.catalogQueryParameter === "s") builder.addQuery("post_type", "wp-manga");
 
       if (searchMeta) {
         if (searchMeta.author) {
@@ -652,11 +706,16 @@ export class MadaraExtension implements MadaraImplementation {
       }
 
       if (effectiveOrderBy) {
-        builder.addQuery("m_orderby", effectiveOrderBy);
+        builder.addQuery(
+          this.catalogPath === undefined ? "m_orderby" : this.catalogOrderParameter,
+          effectiveOrderBy,
+        );
       }
     }
 
-    const url = builder.build();
+    const url = builder.build() + (
+      this.catalogPath !== undefined && this.catalogQueryParameter === "s" && !titleQuery ? "&s=" : ""
+    );
 
     const $ = await this.fetchCheerio({ url, method: "GET" });
     const results: SearchResultItem[] = [];
@@ -664,9 +723,9 @@ export class MadaraExtension implements MadaraImplementation {
     // The listing page and the search page use different item containers.
     // Some themes use `c-tabs-item__content` for search; others reuse
     // `page-item-detail` (the same container as browse pages). Include both.
-    const itemSelector = browseAll
-      ? "div.page-item-detail, .manga__item"
-      : "div.c-tabs-item__content, div.page-item-detail, .manga__item";
+    const itemSelector = this.catalogPath !== undefined || browseAll
+      ? this.discoverItemSelector
+      : `div.c-tabs-item__content, ${this.discoverItemSelector}`;
 
     $(itemSelector).each((_, element) => {
       const unit = $(element);
@@ -674,7 +733,7 @@ export class MadaraExtension implements MadaraImplementation {
       const title = titleLink.text().trim() || titleLink.attr("title") || "";
       const href = titleLink.attr("href") || "";
       const mangaId = this.parseMangaId(href);
-      const image = this.imageFromElement(unit.find("img").first());
+      const image = this.imageFromElement(unit.find(this.catalogThumbnailSelector).first());
 
       if (title && mangaId && !collectedIds.includes(mangaId)) {
         collectedIds.push(mangaId);
@@ -721,7 +780,7 @@ export class MadaraExtension implements MadaraImplementation {
       titleNode.text().trim();
 
     const altTitles: string[] = [];
-    $("div.post-content_item:contains(Alternative) div.summary-content")
+    $(this.mangaDetailsAltNameSelector)
       .first()
       .text()
       .split(/[,;]/)
@@ -799,13 +858,13 @@ export class MadaraExtension implements MadaraImplementation {
     }
 
     const genres: string[] = [];
-    $("div.genres-content a").each((_, el) => {
+    $(this.mangaDetailsGenreSelector).each((_, el) => {
       const g = $(el).text().trim();
       if (g) genres.push(g);
     });
 
     const tagItems: string[] = [];
-    $("div.tags-content a").each((_, el) => {
+    $(this.mangaDetailsTagSelector).each((_, el) => {
       const t = $(el).text().trim();
       if (t) tagItems.push(t);
     });
@@ -898,9 +957,42 @@ export class MadaraExtension implements MadaraImplementation {
     // Older sites only accept the legacy endpoint and actively block (403)
     // the modern one, and vice-versa. Mirror upstream: try the endpoint
     // implied by `useNewChapterEndpoint` first, then fall back to the other.
-    if (chapterElements.length === 0) {
+    const postId =
+      $("div[id^=manga-chapters-holder]").attr("data-id") ||
+      $("#manga-chapters-holder").attr("data-manga-id") ||
+      $("a[data-post-id]").attr("data-post-id") ||
+      "";
+    if (this.chapterEndpoint === "wp-manga-get-chapters" && postId) {
+      const result = await this.fetchChaptersByPostId(postId, mangaUrl);
+      if (result && result(this.chapterListSelector).length) {
+        $ = result;
+        chapterElements = $(this.chapterListSelector);
+      }
+    }
+    if (this.chapterEndpoint === "paged") {
+      const combined = cheerio.load("");
+      const seen = new Set<string>();
+      for (let page = 1; page <= 100; page++) {
+        const results = await this.fetchChaptersNew(mangaUrl, page);
+        if (!results) break;
+        let added = 0;
+        results(this.chapterListSelector).each((_, row) => {
+          const el = results(row);
+          const href = (el.is("a") ? el : el.find("a").first()).attr("href");
+          if (!href || href.startsWith("#") || seen.has(href)) return;
+          seen.add(href);
+          combined("body").append(results.html(row));
+          added++;
+        });
+        if (!added) break;
+      }
+      if (seen.size) {
+        $ = combined;
+        chapterElements = $(this.chapterListSelector);
+      }
+    }
+    if (!chapterElements.length && this.chapterEndpoint !== "paged") {
       // The WP post id lives on the chapters-holder wrapper.
-      const postId = $("div[id^=manga-chapters-holder]").attr("data-id") ?? "";
       const tryOrder = this.useNewChapterEndpoint
         ? ["new", "legacy"]
         : ["legacy", "new"];
@@ -926,8 +1018,8 @@ export class MadaraExtension implements MadaraImplementation {
       // chapter-row element itself the anchor rather than wrapping one, so
       // use the element directly when it is an <a>.
       const link = el.is("a") ? el : el.find("a").first();
-      const href = link.attr("href") || "";
-      if (!href) return;
+      const href = link.attr("href")?.trim() ?? "";
+      if (!href || href.startsWith("#") || /^javascript:/i.test(href)) return;
 
       const chapterTitle = link.text().trim();
       const chapterId = this.parseChapterId(href, mangaId);
@@ -957,7 +1049,7 @@ export class MadaraExtension implements MadaraImplementation {
       // Upstream Madara: recent chapters render their date only as the
       // `title` of the "new" tag link ("18 hours ago"); the span text then
       // holds just the view counter, which must not be parsed as a year.
-      const dateEl = el.find("span.chapter-release-date").first();
+      const dateEl = el.find(this.chapterDateSelector).first();
       const dateText =
         dateEl.find("img:not(.thumb)").attr("alt")?.trim() ||
         dateEl.find("a[title]").attr("title")?.trim() ||
@@ -981,6 +1073,7 @@ export class MadaraExtension implements MadaraImplementation {
   /** Modern chapter list: POST {mangaUrl}/ajax/chapters (no body). */
   private async fetchChaptersNew(
     mangaUrl: string,
+    page?: number,
   ): Promise<CheerioAPI | undefined> {
     try {
       // Upstream keiyoushi POSTs this endpoint with NO body and NO
@@ -989,7 +1082,9 @@ export class MadaraExtension implements MadaraImplementation {
       // POST makes some Madara hosts (e.g. ToonGod) reject the request with a
       // 403, so omit it to mirror upstream.
       return await this.fetchCheerio({
-        url: `${mangaUrl}/ajax/chapters`,
+        url: page === undefined
+          ? `${mangaUrl.replace(/\/+$/, "")}/ajax/chapters`
+          : `${mangaUrl.replace(/\/+$/, "")}/ajax/chapters/?t=${page}`,
         method: "POST",
         headers: {
           referer: `${mangaUrl}/`,
@@ -998,6 +1093,32 @@ export class MadaraExtension implements MadaraImplementation {
       });
     } catch {
       return undefined;
+    }
+  }
+
+  private async fetchChaptersByPostId(
+    postId: string,
+    mangaUrl: string,
+  ): Promise<CheerioAPI | undefined> {
+    const [response, data] = await Application.scheduleRequest({
+      url: `${this.baseUrl}/wp-admin/admin-ajax.php`,
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
+        "x-requested-with": "XMLHttpRequest",
+        referer: mangaUrl,
+      },
+      body: `action=wp-manga-get-chapters&manga_id=${encodeURIComponent(postId)}&offset=0`,
+    });
+    if (response.status >= 400) return undefined;
+    try {
+      const result = JSON.parse(Application.arrayBufferToUTF8String(data)) as {
+        data?: { html?: string };
+      };
+      return result?.data?.html ? cheerio.load(result.data.html) : undefined;
+    } catch (error) {
+      if (error instanceof SyntaxError) return undefined;
+      throw error;
     }
   }
 
@@ -1045,7 +1166,7 @@ export class MadaraExtension implements MadaraImplementation {
       // than reconstructing (which would use the wrong path segment and 404).
       base = `${this.baseUrl.replace(/\/+$/, "")}${decodedId}`;
     } else {
-      base = `${this.baseUrl.replace(/\/+$/, "")}/${this.mangaSubString}/${this.safeDecode(chapter.sourceManga.mangaId)}/${decodedId}`;
+      base = `${this.buildMangaUrl(chapter.sourceManga.mangaId).replace(/\/+$/, "")}/${decodedId}`;
     }
     const path = base.replace(/\/+$/, "") + "/";
     // Upstream Madara 1.6 (#18075) made `?style=list` CONDITIONAL: the plain
@@ -1082,16 +1203,18 @@ export class MadaraExtension implements MadaraImplementation {
     // The protector decrypt parses/decrypts site-controlled data; never let a
     // malformed payload throw out of here (that surfaces as a chapter error /
     // crash). On any failure, fall back to scraping plain `<img>` elements.
-    let protectedPages: string[] | null = null;
-    try {
-      protectedPages = await decryptChapterProtector($);
-    } catch {
-      protectedPages = null;
-    }
-    if (protectedPages && protectedPages.length > 0) {
-      for (const p of protectedPages) {
-        const src = (p || "").trim();
-        if (src) pages.push(src);
+    if (!this.publicPagesOnly) {
+      let protectedPages: string[] | null = null;
+      try {
+        protectedPages = await decryptChapterProtector($);
+      } catch {
+        protectedPages = null;
+      }
+      if (protectedPages && protectedPages.length > 0) {
+        for (const p of protectedPages) {
+          const src = (p || "").trim();
+          if (src) pages.push(src);
+        }
       }
     }
     if (pages.length === 0) {
@@ -1194,10 +1317,7 @@ export class MadaraExtension implements MadaraImplementation {
   }
 
   getMangaShareUrl(mangaId: string): string {
-    return new URLBuilder(this.baseUrl)
-      .addPath(this.mangaSubString)
-      .addPath(mangaId)
-      .build();
+    return this.buildMangaUrl(mangaId);
   }
 
   // ----------------------------------------------------------------

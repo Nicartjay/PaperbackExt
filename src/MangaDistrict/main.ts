@@ -4,6 +4,19 @@ import type { AnyNode } from "domhandler";
 import { Cheerio } from "cheerio";
 
 class MangaDistrictExtension extends MadaraExtension {
+  override async initialise(): Promise<void> {
+    await super.initialise();
+    const domain = /^https?:\/\/([^/:]+)/i.exec(this.baseUrl)?.[1];
+    if (domain) {
+      this.cookieStorageInterceptor.setCookie({
+        name: "mtp_view",
+        value: "classic",
+        domain,
+        path: "/",
+      });
+    }
+  }
+
   // Upstream `imageFromElement` checks the `data-wpfc-original-src` lazy-load
   // attribute (used by the WP Fastest Cache plugin) before the standard
   // Madara attributes. Reproduce that, falling back to the base behavior.

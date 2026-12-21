@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Mangasushi",
   description: "Mangasushi - Madara source (mangasushi.org). Converted from keiyoushi.",
-  version: "1.4.61.1",
+  version: "1.4.61.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.EVERYONE,

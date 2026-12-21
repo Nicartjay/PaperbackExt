@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Mangakakalot",
-  description: "Mangakakalot - MangaBox source (www.mangakakalot.gg). Converted from keiyoushi.",
-  version: "1.4.28.1",
+  description: "Mangakakalot - MangaBox source (www.mangagoku.com). Converted from keiyoushi.",
+  version: "1.4.28.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

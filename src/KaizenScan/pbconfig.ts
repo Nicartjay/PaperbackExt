@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Kaizen Scan",
-  description: "Kaizen Scan - Keyoapp source (kaizenscan.com). Converted from keiyoushi.",
-  version: "1.4.24.1",
+  description: "Kaizen Scan - KeyoappV2 source (kaizenscan.com). Converted from keiyoushi.",
+  version: "1.4.24.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

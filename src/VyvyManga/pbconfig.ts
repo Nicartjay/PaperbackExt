@@ -3,8 +3,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "VyvyManga",
   description:
-    "VyvyManga - custom source (vymanga.net). Converted from keiyoushi.",
-  version: "1.4.46.1",
+    "VyvyManga - HTML source (mangavyvy.net). Converted from keiyoushi.",
+  version: "1.4.46.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "Manganato",
-  description: "Manganato - MangaBox source (www.natomanga.com). Converted from keiyoushi.",
-  version: "1.4.25.1",
+  description: "Manganato - MangaBox source (www.saiyanmanga.com). Converted from keiyoushi.",
+  version: "1.4.25.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

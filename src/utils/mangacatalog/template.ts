@@ -28,7 +28,7 @@ import {
 } from "@paperback/types";
 import * as cheerio from "cheerio";
 import { CheerioAPI, Cheerio } from "cheerio";
-import type { Element } from "domhandler";
+import type { AnyNode } from "domhandler";
 import * as htmlparser2 from "htmlparser2";
 import { URLBuilder } from "../url-builder/base";
 import { getBaseUrlOverride, MangaCatalogSettingsForm } from "./settings";
@@ -62,12 +62,19 @@ export interface MangaCatalogConfig {
   /** The hardcoded list of titles this single-franchise site offers. */
   mangaList: MangaCatalogEntry[];
   /** Manga-details DOM layout. */
-  detailVariant?: "default" | "card" | "meta";
+  detailVariant?: "default" | "card" | "meta" | "openGraph";
   /** Chapter-list DOM layout. */
   chapterVariant?: "default" | "gridCol" | "table" | "links";
+  chapterSelector?: string;
+  chapterTitleSelector?: string;
+  chapterNumber?: (name: string, chapterId: string) => number | undefined;
+  descriptionSelector?: string;
   /** Page-list DOM layout. */
   /** `pagesImg`: upstream #18571 ReadBerserk markup (`div.pages img.pages__img`). */
   pageVariant?: "default" | "entryContent" | "pagesImg";
+  pageSelector?: string;
+  /** When set, pages must come from these hosts (or their subdomains). */
+  pageHosts?: string[];
   /** Strip "Manga: " prefix from the card-variant title (readopm). */
   stripMangaPrefix?: boolean;
 }
@@ -127,7 +134,7 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
   readonly contentRating: ContentRating;
   readonly langCode: string;
   readonly mangaList: MangaCatalogEntry[];
-  readonly detailVariant: "default" | "card" | "meta";
+  readonly detailVariant: NonNullable<MangaCatalogConfig["detailVariant"]>;
   readonly chapterVariant: "default" | "gridCol" | "table" | "links";
   readonly pageVariant: "default" | "entryContent" | "pagesImg";
   readonly stripMangaPrefix: boolean;
@@ -149,7 +156,7 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
     ignoreImages: true,
   });
 
-  constructor(config: MangaCatalogConfig) {
+  constructor(private readonly config: MangaCatalogConfig) {
     this.sourceName = config.name;
     this.defaultBaseUrl = config.baseUrl.replace(/\/+$/, "");
     this.contentRating = config.contentRating ?? ContentRating.EVERYONE;
@@ -258,6 +265,12 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
       if (this.stripMangaPrefix && title.includes("Manga: ")) {
         title = title.split("Manga: ").pop()!.trim();
       }
+    } else if (this.detailVariant === "openGraph") {
+      title = configTitle;
+      description = this.config.descriptionSelector
+        ? $(this.config.descriptionSelector).toArray()
+            .map((node) => $(node).text().trim()).filter(Boolean).join("\n\n")
+        : $("meta[property='og:description']").attr("content")?.trim() ?? "";
     } else if (this.detailVariant === "meta") {
       title = configTitle;
       description = $("div.entry-content p").first().text().trim();
@@ -303,7 +316,9 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
     const chapters: Chapter[] = [];
 
     let selector: string;
-    if (this.chapterVariant === "gridCol") {
+    if (this.config.chapterSelector) {
+      selector = this.config.chapterSelector;
+    } else if (this.chapterVariant === "gridCol") {
       selector = "div.w-full div.grid div.col-span-4";
     } else if (this.chapterVariant === "table") {
       selector = "tbody > tr";
@@ -314,6 +329,7 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
     }
 
     const elements = $(selector).toArray();
+    const seen = new Set<string>();
     elements.forEach((element, index) => {
       const el = $(element);
       let name = "";
@@ -333,8 +349,10 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
         const sub = el.find("div.text-xs").first().text().trim();
         name = [main, sub].filter((s) => s.length > 0).join(" - ");
         href = link.attr("href") || "";
-      } else if (this.chapterVariant === "links") {
-        name = el.text().trim();
+      } else if (this.chapterVariant === "links" || this.config.chapterSelector) {
+        name = this.config.chapterTitleSelector
+          ? el.find(this.config.chapterTitleSelector).first().text().trim()
+          : el.text().trim();
         href = el.attr("href") || "";
       } else {
         // default
@@ -345,9 +363,10 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
         href = link.attr("href") || "";
       }
 
-      if (!href) return;
+      if (!href || href.startsWith("#")) return;
       const chapterId = this.parseChapterId(href);
-      if (!chapterId) return;
+      if (!chapterId || seen.has(chapterId)) return;
+      seen.add(chapterId);
 
       let chapNum = NaN;
       const numMatch = name.match(/chapter[.\s-]*(\d+(?:\.\d+)?)/i);
@@ -359,6 +378,7 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
       }
       // Fall back to source order so chapters always have a number.
       if (isNaN(chapNum)) chapNum = elements.length - index;
+      chapNum = this.config.chapterNumber?.(name, chapterId) ?? chapNum;
 
       chapters.push({
         chapterId,
@@ -381,7 +401,17 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
     const $ = await this.fetchCheerio({ url, method: "GET" });
     const pages: string[] = [];
 
-    if (this.pageVariant === "pagesImg") {
+    if (this.config.pageSelector) {
+      $(this.config.pageSelector).each((_, element) => {
+        const src = this.imageFromElement($(element));
+        if (!src) return;
+        const host = /^https?:\/\/([^/:?#]+)/i.exec(src)?.[1]?.toLowerCase();
+        if (!host || this.config.pageHosts?.every(
+          (h) => host !== h && !host.endsWith(`.${h}`),
+        )) return;
+        pages.push(src);
+      });
+    } else if (this.pageVariant === "pagesImg") {
       // Upstream #18571: ReadBerserk switched to eager-loaded `img.pages__img`
       // with a plain `src`, so the default `img[data-src]` selector found
       // nothing and chapters opened empty.
@@ -410,7 +440,7 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
   }
 
   getMangaShareUrl(mangaId: string): string {
-    return `${this.baseUrl}/${this.safeDecode(mangaId)}`;
+    return `${this.baseUrl}/${this.safeDecode(mangaId).replace(/^\/+/, "")}`;
   }
 
   // ----------------------------------------------------------------
@@ -470,7 +500,7 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
     let src = "";
     if (this.detailVariant === "card") {
       src = $(".card-img-right").attr("src") || "";
-    } else if (this.detailVariant === "meta") {
+    } else if (this.detailVariant === "meta" || this.detailVariant === "openGraph") {
       src = $("meta[property='og:image']").attr("content") || "";
     } else {
       src =
@@ -491,7 +521,7 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
       .replace(/^https?:\/\/[^/]+/, "")
       .replace(/^\/+/, "")
       .replace(/\/+$/, "");
-    return this.toSafeId(cleaned);
+    return this.toSafeId(cleaned || "/");
   }
 
   private parseChapterId(href: string): string {
@@ -529,14 +559,17 @@ export class MangaCatalogExtension implements MangaCatalogImplementation {
     return s.startsWith("/") ? `${this.baseUrl}${s}` : `${this.baseUrl}/${s}`;
   }
 
-  private imageFromElement(img: Cheerio<Element>): string {
+  private imageFromElement(img: Cheerio<AnyNode>): string {
     if (!img || img.length === 0) return "";
     const src =
       img.attr("data-src") ||
       img.attr("data-lazy-src") ||
+      img.attr("srcset")?.split(",")[0].trim().split(/\s+/)[0] ||
       img.attr("src") ||
       "";
-    return this.absUrl(src);
+    return /^(?:data|javascript):|cropped-/i.test(src)
+      ? ""
+      : this.absUrl(src);
   }
 
   private parseDate(dateText: string): Date {

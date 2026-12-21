@@ -20,7 +20,7 @@ class MangaforfreeComExtension extends MadaraExtension {
 export const MangaforfreeCom = new MangaforfreeComExtension({
   name: "Mangaforfree.com",
   baseUrl: "https://mangaforfree.com",
-  useNewChapterEndpoint: false,
+  chapterEndpoint: "paged",
   contentRating: ContentRating.MATURE,
   langCode: "🇬🇧",
 });

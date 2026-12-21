@@ -4,7 +4,7 @@ export default {
   name: "Weeb Central",
   description:
     "Weeb Central - custom source (weebcentral.com). Converted from keiyoushi.",
-  version: "1.4.26.1",
+  version: "1.4.26.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

@@ -30,11 +30,11 @@ You don't need write access — use the standard fork & pull-request flow:
    npm install
    ```
 4. Make your change (see below).
-5. **Type-check** and clean up before committing (see the important note about
-   stray `.js` files):
+5. **Type-check, bundle, and verify the catalog** before committing:
    ```bash
-   npm run tsc
-   git clean -f src
+   npm run tsc -- --noEmit
+   npm run bundle
+   npm run test:catalog
    ```
 6. **Commit and push** to your fork, then open a **Pull Request** against the
    `0.9/stable` branch of this repo.
@@ -65,24 +65,18 @@ You don't need write access — use the standard fork & pull-request flow:
 
 ## ⚠️ Important: stray `.js` files
 
-`tsconfig.json` does **not** set `noEmit`, so running `npm run tsc` emits a
-compiled `.js` file next to every `.ts` file in `src/`. These must **never** be
-committed. Always run:
-
-```bash
-git clean -f src
-```
-
-before `git add`. Only commit the `.ts` / `pbconfig.ts` / `README.md` files you
-actually changed.
+Use `npm run tsc -- --noEmit`. Running `npm run tsc` without that flag emits
+compiled `.js` files next to the TypeScript sources. Don't commit those files
+or the generated `bundles/` directory.
 
 ## Useful commands
 
 | Command | What it does |
 | ------- | ------------ |
 | `npm install` | Install dependencies |
-| `npm run tsc` | Type-check (⚠️ emits stray `.js` — clean afterwards) |
+| `npm run tsc -- --noEmit` | Type-check without writing compiled files |
 | `npm run bundle` | Bundle all sources into `bundles/` |
+| `npm run test:catalog` | Verify the generated manifest and run offline reader fixtures |
 | `npm run serve` | Serve the bundles locally for testing in Paperback |
 | `npm run dev` | Serve with `--watch` on port 3000 |
 | `npm run lint` | Lint with oxlint |

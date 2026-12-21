@@ -31,7 +31,7 @@ import {
 import { getShowAdult, getShowTags, MangaDotNetSettingsForm } from './settings'
 import { MangaDotNetSearchForm, MangaDotNetSearchMeta } from './forms'
 
-const BASE_URL = 'https://mangadot.net'
+const BASE_URL = 'https://mangadot.to'
 
 class MangaDotNetInterceptor extends PaperbackInterceptor {
     override async interceptRequest(request: Request): Promise<Request> {

@@ -485,7 +485,11 @@ export class VineThemeExtension implements VineThemeImplementation {
     );
     const obj = findRscObject(
       body,
-      (o) => "series" in o && "chapters" in o,
+      (o) => {
+        const series = o.series as ApiManga | null | undefined;
+        return series != null && Array.isArray(o.chapters) &&
+          !String(series.type ?? "").toUpperCase().includes("NOVEL");
+      },
     );
     if (!obj) return undefined;
     return obj as {

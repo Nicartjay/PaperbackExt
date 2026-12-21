@@ -29,7 +29,7 @@ import * as cheerio from "cheerio";
 import { CheerioAPI } from "cheerio";
 import * as htmlparser2 from "htmlparser2";
 
-const BASE_URL = "https://www.team-shadowi.com";
+const BASE_URL = "https://www.teamshadowi.org";
 const LIMIT = 20;
 
 interface TeamShadowiMetadata {

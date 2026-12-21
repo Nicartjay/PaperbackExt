@@ -440,7 +440,12 @@ export class ValirScansExtension implements ValirScansImplementation {
     const body = this.collectFlightBody($);
     const obj = findRscObject(
       body,
-      (o) => "series" in o && "chapters" in o,
+      (o) => {
+        const series = o.series;
+        return typeof series === "object" && series !== null &&
+          Array.isArray(o.chapters) &&
+          !String((series as Record<string, unknown>).type ?? "").toUpperCase().includes("NOVEL");
+      },
     );
     if (!obj) return undefined;
 

@@ -3,7 +3,7 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Cocomic",
   description: "Cocomic - Madara source (cocomic.co). Converted from keiyoushi.",
-  version: "1.4.60.1",
+  version: "1.4.60.3",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

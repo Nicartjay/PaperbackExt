@@ -2,8 +2,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 
 export default {
   name: "WebtoonScan",
-  description: "WebtoonScan - Madara source (webtoonscan.com). Converted from keiyoushi.",
-  version: "1.4.58.1",
+  description: "WebtoonScan - Madara source (webtoonscan.org). Converted from keiyoushi.",
+  version: "1.4.58.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

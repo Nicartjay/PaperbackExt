@@ -30,7 +30,7 @@ import { CheerioAPI, Cheerio } from "cheerio";
 import type { AnyNode } from "domhandler";
 import * as htmlparser2 from "htmlparser2";
 
-const BASE_URL = "https://bbato.com";
+const BASE_URL = "https://bato1.co.uk";
 
 interface BbatoMetadata {
   page?: number;
@@ -192,16 +192,16 @@ export class BbatoExtension implements BbatoImplementation {
     }
 
     if (section.id === "popular") {
-      const $ = await this.fetchCheerio({ url: `${BASE_URL}/`, method: "GET" });
+      const $ = await this.fetchCheerio({ url: `${BASE_URL}/home`, method: "GET" });
       const items: DiscoverSectionItem[] = [];
       const seen = new Set<string>();
-      $("#most-viewed .tab-content .swiper-slide.unit").each((_, element) => {
+      $("#most-viewed .mt-rank-item, #most-viewed .tab-content .swiper-slide.unit").each((_, element) => {
         const el = $(element);
-        const href = el.find("a").first().attr("href") || "";
+        const href = el.attr("href") || el.find("a").first().attr("href") || "";
         if (!href) return;
         const mangaId = this.parsePath(href);
         if (!mangaId || seen.has(mangaId)) return;
-        const title = el.find("span").first().text().trim();
+        const title = el.find(".mt-rank-title").first().text().trim() || el.find("span").first().text().trim();
         if (!title) return;
         const imageUrl = this.imageFromElement(el.find("img").first());
         seen.add(mangaId);
@@ -223,7 +223,7 @@ export class BbatoExtension implements BbatoImplementation {
     const $ = await this.fetchCheerio({ url: `${BASE_URL}${path}`, method: "GET" });
 
     const items: DiscoverSectionItem[] = [];
-    $(".original.card-lg .unit").each((_, element) => {
+    $(".mt-updates-grid .mt-card, .original.card-lg .unit").each((_, element) => {
       const el = $(element);
       const parsed = this.latestItemFromElement($, el);
       if (!parsed) return;
@@ -266,7 +266,7 @@ export class BbatoExtension implements BbatoImplementation {
     const $ = await this.fetchCheerio({ url, method: "GET" });
 
     const results: SearchResultItem[] = [];
-    $(".original.card-lg .unit").each((_, element) => {
+    $(".mt-updates-grid .mt-card, .original.card-lg .unit").each((_, element) => {
       const el = $(element);
       const parsed = this.latestItemFromElement($, el);
       if (!parsed) return;
@@ -287,13 +287,13 @@ export class BbatoExtension implements BbatoImplementation {
     $: CheerioAPI,
     el: Cheerio<AnyNode>,
   ): { mangaId: string; imageUrl: string; title: string } | undefined {
-    const href = el.find("a.poster").first().attr("href") || "";
+    const href = el.find("a.mt-card-cover, a.poster").first().attr("href") || "";
     if (!href) return undefined;
     const mangaId = this.parsePath(href);
     if (!mangaId) return undefined;
-    const title = el.find(".info > a").first().text().trim();
+    const title = el.find(".mt-card-title, .info > a").first().text().trim();
     if (!title) return undefined;
-    const imageUrl = this.imageFromElement(el.find("a.poster img").first());
+    const imageUrl = this.imageFromElement(el.find("a.mt-card-cover img, a.poster img").first());
     return { mangaId, imageUrl, title };
   }
 
@@ -307,18 +307,19 @@ export class BbatoExtension implements BbatoImplementation {
 
     const title =
       $("h1[itemprop=name]").first().text().trim() || this.safeDecode(mangaId);
-    const author = $(".meta div:has(span:contains(Author)) a")
+    const author = $(".mt-author-line a, .meta div:has(span:contains(Author)) a")
       .map((_, el) => $(el).text().trim())
       .get()
       .filter((a) => a.length > 0)
       .join(", ");
-    const synopsis = $(".description").first().text().trim();
-    const genres = $(".meta div:has(span:contains(Genres)) a")
+    const synopsis = $("#synopsisModal p, .mt-comic-synopsis p").first().text().trim() ||
+      $(".description").first().text().trim();
+    const genres = $(".mt-comic-badges a, .mt-hero-genres a, .meta div:has(span:contains(Genres)) a")
       .map((_, el) => $(el).text().trim())
       .get()
       .filter((g) => g.length > 0);
-    const statusText = $(".info > p").first().text();
-    const thumbnailUrl = this.imageFromElement($(".poster img").first());
+    const statusText = $(".mt-status-tag, .info > p").first().text();
+    const thumbnailUrl = this.imageFromElement($(".mt-comic-poster img, .poster img").first());
 
     const tagGroups: TagSection[] = [];
     if (genres.length > 0) {

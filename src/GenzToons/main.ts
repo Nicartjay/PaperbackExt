@@ -1,9 +1,9 @@
 import { ContentRating } from "@paperback/types";
-import { KeyoappExtension } from "../utils/keyoapp/template";
+import { KeyoappV2Extension } from "../utils/keyoapp/v2";
 
-export const GenzToons = new KeyoappExtension({
+export const GenzToons = new KeyoappV2Extension({
   name: "Genz Toons",
-  baseUrl: "https://genztoons.org",
+  baseUrl: "https://genztoons.net",
   contentRating: ContentRating.EVERYONE,
   langCode: "🇬🇧",
 });
