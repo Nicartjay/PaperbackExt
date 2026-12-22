@@ -104,17 +104,18 @@ this checkout.
 
 | Framework | Style | Sources |
 | --------- | ----- | ------: |
-| Madara | HTML / AJAX | 87 |
-| Public Data | JSON, HTML and RSC | 40 |
+| Madara | HTML / AJAX | 88 |
+| Public Data | JSON, HTML and RSC | 53 |
 | Public HTML / Yii | HTML, including site-specific readers | 40 |
 | MangaCatalog / SoloManga | HTML | 24 |
 | MangaThemesia | HTML | 21 |
-| Keyoapp / KeyoappV2 | HTML / JSON | 15 |
+| Keyoapp / KeyoappV2 / Livewire | HTML / JSON | 16 |
 | MangaHub | GraphQL | 11 |
 | ZinManga.art | HTML / JSON | 8 |
 | Iken | JSON | 5 |
 | VineTheme | JSON / RSC | 5 |
 | Guya | JSON | 3 |
+| Toonz | HTML / RSC / JSON | 3 |
 | MangaBox | HTML / JSON | 3 |
 | MangaK | JSON / RSC | 3 |
 | Bakkin | JSON | 2 |
@@ -134,7 +135,7 @@ this checkout.
 
 ## Available Sources
 
-This checkout builds **446** sources (254 Mature, 192 Everyone).
+This checkout builds **464** sources (271 Mature, 193 Everyone).
 Sources marked **Mature** may contain adult/NSFW content. Not all sources have
 been tested on-device. See the [upstream sync tracker](#upstream-sync-tracker)
 for the current coverage and pending ports.
@@ -142,10 +143,11 @@ for the current coverage and pending ports.
 | Source | Version | Content | Note |
 | ------ | ------- | ------- | ---- |
 | 18 Porn Comic | 1.4.3.3 | Mature |  |
-| 1Manga.co | 1.4.40.1 | Mature |  |
+| 1Manga.co | 1.4.41.1 | Mature |  |
 | 4PornComic | 1.4.1.1 | Mature |  |
 | 8Muses | 1.4.3.3 | Mature |  |
 | 8Muses (unoriginal) | 1.4.1.1 | Mature |  |
+| Aethon Webcomics | 1.4.1.1 | Everyone | Public episodes only; Premium episodes are omitted. |
 | Akaza Scans | 1.4.32.3 | Everyone |  |
 | AllManga | 1.4.31.1 | Mature |  |
 | AllPornComic | 1.4.61.2 | Mature |  |
@@ -182,6 +184,7 @@ for the current coverage and pending ports.
 | Bun Manga | 1.4.58.2 | Everyone |  |
 | buttsmithy | 1.4.4.3 | Mature |  |
 | CartoonPorn | 1.4.66.1 | Mature |  |
+| Cathexis | 1.4.0.1 | Mature |  |
 | Character Design References | 1.4.0.1 | Everyone |  |
 | ClanManhwa | 1.4.0.1 | Mature |  |
 | Clone Manga | 1.4.3.3 | Everyone |  |
@@ -193,7 +196,7 @@ for the current coverage and pending ports.
 | ComicHubFree | 1.4.3.3 | Everyone |  |
 | ComicLand | 1.4.1.3 | Mature |  |
 | Comivex | 1.4.3.3 | Everyone |  |
-| Comix | 1.4.62.1 | Mature | Scanlation group shown in each chapter title, e.g. [Group]. |
+| Comix | 1.4.62.2 | Mature | Scanlation group shown in each chapter title, e.g. [Group]. |
 | Comizy | 1.4.14.1 | Mature |  |
 | Complex Bowler | 1.4.1.1 | Everyone |  |
 | Coolmic | 1.4.4.3 | Mature |  |
@@ -225,6 +228,7 @@ for the current coverage and pending ports.
 | Erofus | 1.4.3.3 | Mature |  |
 | Eva Scans | 1.4.35.4 | Everyone |  |
 | Existential Comics | 1.4.5.3 | Everyone |  |
+| Extra Fabulous Comics | 1.4.1.1 | Mature |  |
 | EZmanga | 1.4.62.4 | Everyone |  |
 | Fairies vs Tentacles | 1.4.0.1 | Mature |  |
 | Flame Comics | 1.4.50.3 | Everyone |  |
@@ -295,21 +299,27 @@ for the current coverage and pending ports.
 | Kappa Beast | 1.4.33.3 | Mature |  |
 | Kayn Scans | 1.4.40.2 | Everyone |  |
 | keenspot | 1.4.3.3 | Everyone |  |
+| Kemono Café | 1.4.0.1 | Mature |  |
 | Ken Scans | 1.4.40.1 | Everyone |  |
+| Kensscan | 1.4.66.1 | Mature | Public chapters only; distinct from Ken Scans. |
 | KeroScans | 1.4.10.1 | Mature |  |
 | Kewn Scans | 1.4.25.1 | Everyone |  |
 | Kill Six Billion Demons | 1.4.6.3 | Everyone |  |
 | King of Shojo | 1.4.32.4 | Mature |  |
 | KingComiX | 1.4.3.1 | Mature |  |
 | Kissmanga.in | 1.4.62.2 | Mature |  |
+| Kitsune Dawn | 1.4.33.1 | Mature | Public chapters only; paid chapters are omitted. |
 | Kodansha | 1.4.2.1 | Mature |  |
 | KokoMangas | 1.4.60.2 | Mature |  |
+| Komix | 1.4.3.1 | Mature | Distinct from Comix. |
+| Kotokotek | 1.4.1.1 | Mature | Public comics only; paid Uncensored editions are excluded. |
 | KSGroupScans | 1.4.58.2 | Mature |  |
 | Kun Manga Online | 1.4.64.1 | Mature |  |
 | KunManga.co.uk | 1.4.0.1 | Mature |  |
 | KuraManga | 1.4.4.1 | Mature |  |
 | Lagoon Scans | 1.4.32.5 | Everyone |  |
 | Leslie&Victims | 1.4.2.3 | Everyone |  |
+| LewdManhwa | 1.4.8.1 | Mature |  |
 | Lgbtics | 1.4.67.1 | Mature |  |
 | LGBToon | 1.4.2.1 | Mature |  |
 | LHTranslation | 1.4.59.2 | Everyone |  |
@@ -349,38 +359,40 @@ for the current coverage and pending ports.
 | MangaDot | 1.4.29.2 | Mature |  |
 | Mangaforfree.com | 1.4.68.1 | Mature |  |
 | MangaFox | 1.4.9.4 | Mature |  |
-| MangaFox.fun | 1.4.40.1 | Mature |  |
+| MangaFox.fun | 1.4.41.1 | Mature |  |
 | Mangafreak | 1.4.15.3 | Mature |  |
 | Mangafree | 1.4.58.2 | Mature |  |
 | MangaGeko | 1.4.34.3 | Mature |  |
 | MangaGG | 1.4.62.2 | Mature |  |
 | Mangago | 1.4.45.1 | Mature |  |
-| Mangahere | 1.4.24.4 | Mature | Page images load slowly — each page URL must be fetched and de-obfuscated via a separate sequential request. |
-| MangaHere.onl | 1.4.40.1 | Mature |  |
+| Mangahere | 1.4.24.5 | Mature | Page images load slowly — each page URL must be fetched and de-obfuscated via a separate sequential request. |
+| MangaHere.onl | 1.4.41.1 | Mature |  |
+| MangaHome | 1.4.1.1 | Mature |  |
 | MangaHot | 1.4.66.1 | Mature |  |
-| MangaHub | 1.4.50.1 | Mature |  |
+| MangaHub | 1.4.51.1 | Mature |  |
 | MangaK | 1.4.37.2 | Mature |  |
 | Mangakakalot | 1.4.28.2 | Mature |  |
-| Mangakakalot.fun | 1.4.40.1 | Mature |  |
+| Mangakakalot.fun | 1.4.41.1 | Mature |  |
 | MangaKatana | 1.4.12.4 | Mature |  |
 | MangaLix | 1.4.3.1 | Mature |  |
 | MangaManiacs | 1.4.58.2 | Mature |  |
 | MangaMelon | 1.4.3.1 | Mature |  |
 | Mangamo | 1.4.9.1 | Everyone |  |
 | Manganato | 1.4.25.2 | Mature |  |
-| MangaNel | 1.4.40.1 | Mature |  |
+| MangaNel | 1.4.41.1 | Mature |  |
 | MangaNow | 1.4.6.1 | Mature |  |
-| MangaOnline.fun | 1.4.40.1 | Mature |  |
+| MangaOnline.fun | 1.4.41.1 | Mature |  |
 | MangaOwl.io (unoriginal) | 1.4.59.2 | Mature |  |
-| MangaPanda.onl | 1.4.40.1 | Everyone |  |
+| MangaPanda.onl | 1.4.41.1 | Everyone |  |
 | MangaPark.tv (unoriginal) | 1.4.65.1 | Mature |  |
 | MangaPill | 1.4.9.3 | Mature |  |
 | MangaRead.org | 1.4.61.2 | Mature |  |
-| MangaReader.site | 1.4.40.1 | Everyone |  |
+| MangaReader.site | 1.4.41.1 | Everyone |  |
 | Mangastash | 1.4.1.1 | Mature |  |
 | Mangasushi | 1.4.61.2 | Everyone |  |
+| MangaTaro | 1.4.0.1 | Mature |  |
 | Mangatellers | 1.4.7.1 | Everyone |  |
-| MangaToday | 1.4.40.1 | Mature |  |
+| MangaToday | 1.4.41.1 | Mature |  |
 | Mangatown | 1.4.10.4 | Mature |  |
 | MangaYi | 1.4.3.1 | Everyone |  |
 | Manhua Plus | 1.4.66.2 | Everyone |  |
@@ -440,7 +452,7 @@ for the current coverage and pending ports.
 | Nuvia Toon | 1.4.4.1 | Everyone |  |
 | Nux Scans | 1.4.2.3 | Everyone |  |
 | Nyanu Kafe | 1.4.25.1 | Everyone |  |
-| Nyx Scans | 1.4.33.1 | Everyone |  |
+| Nyx Scans | 1.4.35.1 | Everyone |  |
 | O Translations | 1.4.0.1 | Everyone |  |
 | OctopusManga | 1.4.58.2 | Mature |  |
 | Oglaf | 1.4.4.3 | Mature |  |
@@ -448,7 +460,7 @@ for the current coverage and pending ports.
 | Omega Scans | 1.4.53.1 | Mature |  |
 | Omoi | 1.4.2.4 | Mature |  |
 | One Punch Man Online | 1.4.2.4 | Everyone |  |
-| OneManga.info | 1.4.41.1 | Mature |  |
+| OneManga.info | 1.4.42.1 | Mature |  |
 | Only The Best Hentai | 1.4.1.3 | Mature |  |
 | oots | 1.4.3.3 | Everyone |  |
 | Oppai Stream | 1.4.5.3 | Mature |  |
@@ -463,6 +475,7 @@ for the current coverage and pending ports.
 | PornComix | 1.4.49.3 | Mature |  |
 | Pornhwa.me | 1.4.2.1 | Mature |  |
 | Pornhwa18 | 1.4.1.1 | Mature |  |
+| PornhwaDB Reader | 1.4.2.1 | Mature |  |
 | Pornhwaz | 1.4.65.1 | Mature |  |
 | Qi Scans | 1.4.26.4 | Everyone |  |
 | Questionable Content | 1.4.10.4 | Everyone |  |
@@ -497,9 +510,10 @@ for the current coverage and pending ports.
 | ReadManga18 | 1.4.3.1 | Mature |  |
 | Real Life Comics | 1.4.3.3 | Everyone |  |
 | ReiManga | 1.4.9.1 | Mature |  |
+| Reinbach Art | 1.4.3.1 | Mature |  |
 | Renascans | 1.4.30.2 | Everyone |  |
 | Revival Scans | 1.4.2.1 | Mature |  |
-| Rinko Comics | 1.4.2.3 | Everyone |  |
+| Rinko Comics | 1.4.3.1 | Everyone |  |
 | RitharScans | 1.4.30.1 | Everyone |  |
 | Rizz Comic | 1.4.46.3 | Everyone |  |
 | RokariComics | 1.4.34.4 | Everyone |  |
@@ -513,6 +527,7 @@ for the current coverage and pending ports.
 | SACACHISPA | 1.4.3.1 | Mature |  |
 | Sana Scans | 1.4.29.1 | Everyone |  |
 | Saturday Morning Breakfast Comics | 1.4.2.3 | Everyone |  |
+| Schale Scans | 1.4.1.1 | Mature |  |
 | Schlock Mercenary | 1.4.2.3 | Everyone |  |
 | Scythe Scans | 1.4.40.4 | Everyone |  |
 | Setsu Scans | 1.4.62.2 | Everyone |  |
@@ -526,11 +541,12 @@ for the current coverage and pending ports.
 | Sunshine Butterfly Scans | 1.4.39.4 | Mature |  |
 | SUPER MEGA | 1.4.4.3 | Everyone |  |
 | Swords Comic | 1.4.5.3 | Everyone |  |
+| Tailspace | 1.4.1.1 | Mature |  |
 | Tapas | 1.4.24.5 | Mature | Locked/paywalled chapters can’t be opened — purchase required. |
 | TCB Scans | 1.4.12.3 | Everyone |  |
 | Team Shadowi | 1.4.4.2 | Mature |  |
-| Temple Scan | 1.4.67.1 | Mature |  |
-| The Blank | 1.4.57.4 | Mature |  |
+| Temple Scan | 1.4.67.2 | Mature | Domain updated to templecomic.com; Turnstile/anti-bot checks are not bypassed. |
+| The Blank | 1.4.57.4 | Mature | Kept on legacy adapter; upstream Partner API requires an issued key and account login. |
 | The Draw Play | 1.4.0.1 | Everyone |  |
 | The Duck Webcomics | 1.4.5.1 | Mature |  |
 | The Far Side | 1.4.1.1 | Everyone |  |
@@ -549,7 +565,10 @@ for the current coverage and pending ports.
 | Toonily | 1.4.77.2 | Mature |  |
 | Toonizy | 1.4.59.2 | Mature |  |
 | ToonTop | 1.4.7.2 | Mature | Formerly Toonily.me; the Paperback ID is unchanged. |
+| Toonx | 1.4.8.1 | Mature |  |
+| Toonz | 1.4.8.1 | Mature |  |
 | Top Manhua | 1.4.65.2 | Mature |  |
+| TopManga | 1.4.1.1 | Mature |  |
 | TopManhua.fan | 1.4.59.2 | Mature |  |
 | Tower Of God Manga Online | 1.4.3.1 | Everyone |  |
 | Transfusions | 1.4.1.1 | Mature |  |
@@ -560,12 +579,12 @@ for the current coverage and pending ports.
 | Vision Haze | 1.4.2.1 | Everyone |  |
 | Vixen Logic | 1.4.2.1 | Everyone |  |
 | VIZ | 1.4.31.1 | Everyone | Free chapters only; full library is region-gated (US). |
-| Vortex Scans | 1.4.91.1 | Everyone |  |
+| Vortex Scans | 1.4.93.1 | Everyone |  |
 | Voyce.Me | 1.4.9.1 | Everyone |  |
 | VyvyManga | 1.4.46.2 | Mature |  |
 | War For Rayuba | 1.4.5.1 | Everyone |  |
 | Webcomics | 1.4.12.1 | Everyone |  |
-| Webdex Scans | 1.4.55.1 | Everyone |  |
+| Webdex Scans | 1.4.57.1 | Everyone |  |
 | WebNovel | 1.4.15.1 | Everyone |  |
 | Webtoon Hentai (unoriginal) | 1.4.1.1 | Mature |  |
 | WebtoonClub | 1.4.3.1 | Mature |  |
@@ -587,7 +606,6 @@ for the current coverage and pending ports.
 | ZinManga.art | 1.4.0.1 | Mature |  |
 | Zinmanga.net | 1.4.64.1 | Mature |  |
 | ZipComic | 1.4.1.1 | Everyone |  |
-
 ## Project Layout
 
 ```
@@ -695,12 +713,12 @@ Paperback release.
 ## Upstream Sync Tracker
 
 ```
-LAST_CATALOG_COMMIT=57de8bdc4ee2cd81717751d6c7cc4b9fa19045e0
-LAST_CATALOG_DATE=2026-12-21
+LAST_CATALOG_COMMIT=3b0a5e269ddf1284eaf99422f3100951f0aeb9fa
+LAST_CATALOG_DATE=2026-12-22
 LAST_REVIEWED_COMMIT=16cde44564d45c3fa9c14371b4d9152606a9821d
 LAST_REVIEWED_DATE=2026-11-06
-LAST_APPLIED_COMMIT=d02d087d5c96559e39c7be52c360d594949de213
-LAST_APPLIED_PR=#22179
+LAST_APPLIED_COMMIT=3b0a5e269ddf1284eaf99422f3100951f0aeb9fa
+LAST_APPLIED_PR=#22216
 BASELINE_PORT_DATE=2026-06-20
 ```
 
@@ -710,11 +728,15 @@ checkpoint; don't use the catalog snapshot as a claim that every upstream
 implementation change has been ported. `LAST_APPLIED_COMMIT` records the
 newest upstream change applied here (an icon update).
 
-The December sync removed **22** retired ports, added **112** adapters
+The December 21 sync removed **22** retired ports, added **112** adapters
 (59 in the follow-up pass), and bumped **129** existing ports for adapter,
-theme, or icon updates. **38** upstream English packages still aren't shipped.
-See the [December sync report](docs/upstream-sync-2026-12-21.md) for the
-remaining packages and verification scope.
+theme, or icon updates. The December 22 follow-up synced through
+`3b0a5e26` (#22216), adding **18** sources (from **16** pending upstream
+packages) and updating **18** existing sources (13 shared Iken/MangaHub
+updates + 5 standalone adapter updates). **22** upstream English packages
+remain unshipped (18 out-of-scope/blocked, 4 deferred for runtime or policy
+review). See the [December 22 sync report](docs/upstream-sync-2026-12-22.md)
+and the [December 21 sync report](docs/upstream-sync-2026-12-21.md) for details.
 
 ## Credits
 

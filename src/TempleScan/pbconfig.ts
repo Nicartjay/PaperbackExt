@@ -3,8 +3,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Temple Scan",
   description:
-    "Temple Scan - custom source (templetoons.com). Converted from keiyoushi.",
-  version: "1.4.67.1",
+    "Temple Scan - custom source (templecomic.com). Converted from keiyoushi.",
+  version: "1.4.67.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

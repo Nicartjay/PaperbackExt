@@ -32,19 +32,20 @@ import * as htmlparser2 from "htmlparser2";
 
 const BASE_URL = "https://rinkocomics.com";
 
-const CHAPTER_SELECTOR = "li.chapter";
-const CHAPTERS_PER_PAGE = 10;
+const AJAX_PATH = "/wp-admin/admin-ajax.php";
 const LOCK_PREFIX = "🔒 ";
 const LOCK_SUFFIX = "#lock";
-const NONCE_REGEX =
-  /comicworld_ajax\s*=\s*\{[^}]*"nonce"\s*:\s*"([^"]+)"/;
+const NONCE_REGEX = /"nonce":"([^"]+)"/;
 
 interface RinkoComicsMetadata {
   page?: number;
   genre?: string;
+  sort?: string;
+  status?: string;
 }
 
-const SORT_NEWEST = "newest";
+const SORT_POPULAR = "views";
+const SORT_LATEST = "updated";
 
 class RinkoComicsInterceptor extends PaperbackInterceptor {
   override async interceptRequest(request: Request): Promise<Request> {
@@ -110,7 +111,7 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     return [
       {
         id: "popular",
-        title: "Pinned Comics",
+        title: "Most Viewed",
         type: DiscoverSectionType.featured,
       },
       {
@@ -131,51 +132,22 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     metadata: Metadata | undefined,
   ): Promise<PagedResults<DiscoverSectionItem>> {
     if (section.id === "popular") {
-      return this.getPopularSection();
+      return this.getBrowseSection(metadata, SORT_POPULAR, "featuredCarouselItem");
     }
     if (section.id === "genres") {
       return this.getGenresSection();
     }
-    return this.getLatestSection(metadata);
+    return this.getBrowseSection(metadata, SORT_LATEST, "simpleCarouselItem");
   }
 
-  private async getPopularSection(): Promise<
-    PagedResults<DiscoverSectionItem>
-  > {
-    const $ = await this.fetchCheerio({ url: `${BASE_URL}/`, method: "GET" });
-
-    const items: DiscoverSectionItem[] = [];
-    const seen = new Set<string>();
-    $(".comics-flex-pinned a.pinned-comic-card").each((_, element) => {
-      const el = $(element);
-      const href = (el.attr("href") || "").trim();
-      if (!href) return;
-      const mangaId = this.parsePath(href);
-      if (!mangaId || seen.has(mangaId)) return;
-      const title = el.find(".pinned-comic-title").first().text().trim();
-      if (!title) return;
-      seen.add(mangaId);
-      const imageUrl = this.imageFromElement(
-        el.find(".comic-thumbnail img").first(),
-      );
-      items.push({
-        type: "featuredCarouselItem",
-        mangaId,
-        imageUrl,
-        title,
-        metadata: undefined,
-      });
-    });
-
-    return { items, metadata: undefined };
-  }
-
-  private async getLatestSection(
+  private async getBrowseSection(
     metadata: Metadata | undefined,
+    sort: string,
+    itemType: "featuredCarouselItem" | "simpleCarouselItem",
   ): Promise<PagedResults<DiscoverSectionItem>> {
     const meta = metadata as RinkoComicsMetadata | undefined;
     const page = meta?.page ?? 1;
-    const url = `${this.comicsUrl(page)}?sort=${SORT_NEWEST}`;
+    const url = `${this.comicsUrl(page)}?sort=${encodeURIComponent(sort)}`;
     const $ = await this.fetchCheerio({ url, method: "GET" });
 
     const items: DiscoverSectionItem[] = [];
@@ -184,7 +156,7 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
       if (seen.has(entry.mangaId)) return;
       seen.add(entry.mangaId);
       items.push({
-        type: "simpleCarouselItem",
+        type: itemType,
         mangaId: entry.mangaId,
         imageUrl: entry.imageUrl,
         title: entry.title,
@@ -192,7 +164,7 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
       });
     });
 
-    const hasNextPage = $(".ac-pagination a.next").length > 0;
+    const hasNextPage = $("nav[aria-label=Pages] a.next").length > 0;
     return {
       items,
       metadata: hasNextPage ? { page: page + 1 } : undefined,
@@ -209,29 +181,22 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
 
     const items: DiscoverSectionItem[] = [];
     const seen = new Set<string>();
-    $(".ac-filter-group.ac-genre input[name='genres[]']").each(
-      (_, element) => {
-        const input = $(element);
-        const slug = (input.attr("value") || "").trim();
-        const name = input
-          .parent()
-          .find(".ac-option-text")
-          .first()
-          .text()
-          .trim();
-        if (!slug || !name || seen.has(slug)) return;
-        seen.add(slug);
-        items.push({
-          type: "genresCarouselItem",
-          name,
-          searchQuery: {
-            title: "",
-            metadata: { genre: slug },
-          },
+    $("#cwBrowse input[name='genres[]']").each((_, element) => {
+      const input = $(element);
+      const slug = (input.attr("value") || "").trim();
+      const name = input.next().text().trim();
+      if (!slug || !name || seen.has(slug)) return;
+      seen.add(slug);
+      items.push({
+        type: "genresCarouselItem",
+        name,
+        searchQuery: {
+          title: "",
           metadata: { genre: slug },
-        });
-      },
-    );
+        },
+        metadata: { genre: slug },
+      });
+    });
 
     return { items, metadata: undefined };
   }
@@ -250,13 +215,17 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
 
     const queryMeta = query.metadata as RinkoComicsMetadata | undefined;
     const genre = meta?.genre ?? queryMeta?.genre;
+    const sort = meta?.sort ?? queryMeta?.sort;
+    const status = meta?.status ?? queryMeta?.status;
 
     const params: string[] = [];
-    params.push("post_type=comic");
-    if (titleQuery) params.push(`s=${encodeURIComponent(titleQuery)}`);
+    if (titleQuery) params.push(`q=${encodeURIComponent(titleQuery)}`);
+    if (sort) params.push(`sort=${encodeURIComponent(sort)}`);
+    if (status) params.push(`status=${encodeURIComponent(status)}`);
     if (genre) params.push(`genres[]=${encodeURIComponent(genre)}`);
 
-    const url = `${this.comicsUrl(page)}?${params.join("&")}`;
+    const qs = params.length > 0 ? `?${params.join("&")}` : "";
+    const url = `${this.comicsUrl(page)}${qs}`;
     const $ = await this.fetchCheerio({ url, method: "GET" });
 
     const results: SearchResultItem[] = [];
@@ -270,10 +239,18 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
       });
     });
 
-    const hasNextPage = $(".ac-pagination a.next").length > 0;
+    const hasNextPage = $("nav[aria-label=Pages] a.next").length > 0;
+    const nextMeta: RinkoComicsMetadata | undefined = hasNextPage
+      ? {
+          page: page + 1,
+          ...(genre ? { genre } : {}),
+          ...(sort ? { sort } : {}),
+          ...(status ? { status } : {}),
+        }
+      : undefined;
     return {
       items: results,
-      metadata: hasNextPage ? { page: page + 1, genre } : undefined,
+      metadata: nextMeta as Metadata | undefined,
     };
   }
 
@@ -281,16 +258,15 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     $: CheerioAPI,
   ): { mangaId: string; imageUrl: string; title: string }[] {
     const entries: { mangaId: string; imageUrl: string; title: string }[] = [];
-    $("article.ac-card").each((_, element) => {
+    $("#cwBrowse ul > li > a").each((_, element) => {
       const card = $(element);
-      const link = card.find(".ac-title a").first();
-      const href = (link.attr("href") || "").trim();
+      const href = (card.attr("href") || "").trim();
       if (!href) return;
       const mangaId = this.parsePath(href);
       if (!mangaId) return;
-      const title = link.text().trim();
+      const title = card.find("> span").eq(1).text().trim();
       if (!title) return;
-      const imageUrl = this.imageFromElement(card.find(".ac-thumb img").first());
+      const imageUrl = this.largestImage(card.find("img").first());
       entries.push({ mangaId, imageUrl, title });
     });
     return entries;
@@ -305,29 +281,44 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     const $ = await this.fetchCheerio({ url, method: "GET" });
 
     const title =
-      $(".comic-info-upper h1").first().text().trim() ||
-      $("h1").first().text().trim() ||
-      this.safeDecode(mangaId);
+      $("main h1").first().text().trim() || this.safeDecode(mangaId);
 
-    const thumbnailUrl = this.absoluteUrl(
-      $("meta[property=og:image]").first().attr("content") || "",
-    );
+    const thumbnailUrl =
+      this.largestImage($("main aside img").first()) ||
+      this.absoluteUrl(
+        $("meta[property=og:image]").first().attr("content") || "",
+      );
 
-    const authors: string[] = [];
-    $(".comic-graph > span").each((_, el) => {
-      const text = $(el).text().trim();
-      if (text && text !== "•" && !authors.includes(text)) authors.push(text);
-    });
-
-    const statusText = $(".comic-status span:last-child").first().text();
+    const statusText = this.info($, "Status") || "";
+    const typeText = this.info($, "Type") || "";
 
     const genres: string[] = [];
-    $(".comic-genres .genres .genre").each((_, el) => {
+    if (typeText) genres.push(typeText);
+    $("main a[href*='/comics_genres/']").each((_, el) => {
       const text = $(el).text().trim();
-      if (text) genres.push(text);
+      if (text && !genres.includes(text)) genres.push(text);
     });
 
-    const synopsis = $(".comic-synopsis").first().text().trim();
+    const altTitles: string[] = [];
+    $("main p").each((_, el) => {
+      const p = $(el);
+      const label = p.find("> span").first().text().trim();
+      if (!label.includes("Also known as")) return;
+      const ownText = p
+        .clone()
+        .children()
+        .remove()
+        .end()
+        .text()
+        .trim();
+      if (!ownText) return;
+      for (const alt of ownText.split(" · ")) {
+        const trimmed = alt.trim();
+        if (trimmed && !altTitles.includes(trimmed)) altTitles.push(trimmed);
+      }
+    });
+
+    const synopsis = $("#cwSynopsis").first().text().trim();
 
     const tagGroups: TagSection[] = [];
     if (genres.length > 0) {
@@ -345,10 +336,8 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
       mangaId,
       mangaInfo: {
         primaryTitle: title,
-        secondaryTitles: [],
+        secondaryTitles: altTitles,
         thumbnailUrl,
-        author: authors[0],
-        artist: authors[1],
         synopsis,
         contentRating: ContentRating.EVERYONE,
         status: this.parseStatus(statusText),
@@ -375,32 +364,31 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
       }
     };
 
-    addAll(this.parseChapterElements($, $(CHAPTER_SELECTOR), sourceManga));
+    addAll(
+      this.parseChapterElements($, $("#cwChapters a.chapter-item"), sourceManga),
+    );
 
-    const loadMoreBtn = $("#loadMoreChaptersBtn").first();
-    const comicId = (loadMoreBtn.attr("data-comic-id") || "").trim();
-    const nonce = this.extractNonce($) || "";
-    let offset = parseInt(loadMoreBtn.attr("data-offset") || "", 10);
-    if (isNaN(offset) || offset <= 0) {
-      offset = chapters.size;
-    } else if (chapters.size > 0 && offset > chapters.size) {
-      offset = chapters.size;
-    }
+    const moreButton = $("#cwMoreChapters").first();
+    if (moreButton.length > 0) {
+      const comicId = (moreButton.attr("data-comic-id") || "").trim();
+      const pageSize = parseInt(moreButton.attr("data-offset") || "", 10);
+      const total = parseInt(this.info($, "Chapters") || "", 10);
+      const nonceScript =
+        $("script#comicworld-loadmore-js-extra").first().html() || "";
+      const nonce = nonceScript.match(NONCE_REGEX)?.[1] || "";
 
-    if (comicId && nonce) {
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        const items = await this.fetchMoreChapters(
-          comicId,
-          offset,
-          nonce,
-          sourceManga,
-        );
-        if (items.length === 0) break;
-        const before = chapters.size;
-        addAll(items);
-        offset += CHAPTERS_PER_PAGE;
-        if (chapters.size === before) break;
+      if (comicId && nonce && !isNaN(pageSize) && pageSize > 0 && !isNaN(total)) {
+        for (let offset = pageSize; offset < total; offset += pageSize) {
+          const items = await this.fetchMoreChapters(
+            url,
+            comicId,
+            offset,
+            nonce,
+            sourceManga,
+          );
+          if (items.length === 0) break;
+          addAll(items);
+        }
       }
     }
 
@@ -419,20 +407,20 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     const chapters: Chapter[] = [];
     elements.each((_, element) => {
       const el = $(element);
-      const permalink = (el.attr("data-permalink") || "").trim();
-      const href = el.find("a").first().attr("href") || "";
-      const rawUrl = permalink || href;
+      const locked = el.attr("data-reason") !== undefined;
+      const rawUrl = (
+        locked ? el.attr("data-permalink") : el.attr("href")
+      )?.trim();
       if (!rawUrl) return;
 
-      let name =
-        el.find(".chapter-number").first().text().trim() ||
-        (el.attr("data-title") || "").trim();
-      const dateText = el.find(".chapter-date").first().text().trim();
-      const locked = this.isLocked($, el);
+      const rawName = el.find("> span > span").eq(0).text().trim();
+      const dateRaw = el.find("> span > span").eq(1).text().trim();
+      const dateText = dateRaw.split(" · ")[0].trim();
 
       let chapterId = this.parsePath(rawUrl);
+      let name = rawName;
       if (locked) {
-        name = `${LOCK_PREFIX}${name}`;
+        name = `${LOCK_PREFIX}${rawName}`;
         chapterId += LOCK_SUFFIX;
       }
 
@@ -441,7 +429,7 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
         sourceManga,
         title: name,
         volume: 0,
-        chapNum: this.parseChapterNumber(name),
+        chapNum: this.parseChapterNumber(rawName),
         publishDate: this.parseDate(dateText),
         langCode: "🇬🇧",
       });
@@ -449,16 +437,8 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     return chapters;
   }
 
-  private isLocked($: CheerioAPI, el: Cheerio<AnyNode>): boolean {
-    const reason = (el.attr("data-reason") || "").toLowerCase();
-    if (reason && reason !== "free") return true;
-    if (el.hasClass("locked-chapter")) return true;
-    const href = el.find("a").first().attr("href") || "";
-    if (!href || href === "#") return true;
-    return el.find(".chapter_price").length > 0;
-  }
-
   private async fetchMoreChapters(
+    mangaUrl: string,
     comicId: string,
     offset: number,
     nonce: string,
@@ -469,18 +449,21 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
       `nonce=${encodeURIComponent(nonce)}`,
       `comic_id=${encodeURIComponent(comicId)}`,
       `offset=${offset}`,
+      "order=desc",
+      "ui=v2",
     ].join("&");
 
     const [response, data] = await Application.scheduleRequest({
-      url: `${BASE_URL}/wp-admin/admin-ajax.php`,
+      url: `${BASE_URL}${AJAX_PATH}`,
       method: "POST",
       headers: {
+        referer: mangaUrl,
         "content-type": "application/x-www-form-urlencoded",
         "x-requested-with": "XMLHttpRequest",
       },
       body,
     });
-    if (response.status === 404) return [];
+    if (response.status < 200 || response.status >= 300) return [];
 
     let parsed: unknown;
     try {
@@ -489,25 +472,12 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
       return [];
     }
 
-    if (
-      typeof parsed !== "object" ||
-      parsed === null ||
-      (parsed as { success?: unknown }).success !== true
-    ) {
-      return [];
-    }
-
-    const html = (parsed as { data?: { html?: string } }).data?.html ?? "";
+    const html = (parsed as { data?: { html?: string } })?.data?.html ?? "";
     if (!html) return [];
 
     const dom = htmlparser2.parseDocument(html);
     const $ = cheerio.load(dom);
-    return this.parseChapterElements($, $(CHAPTER_SELECTOR), sourceManga);
-  }
-
-  private extractNonce($: CheerioAPI): string | undefined {
-    const match = $.html().match(NONCE_REGEX);
-    return match ? match[1] : undefined;
+    return this.parseChapterElements($, $("a.chapter-item"), sourceManga);
   }
 
   async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
@@ -520,13 +490,12 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     const url = this.chapterUrl(chapter.chapterId);
     const $ = await this.fetchCheerio({ url, method: "GET" });
 
-    const pages: string[] = [];
-    $("img.chapter-image").each((_, element) => {
-      const el = $(element);
-      const src = (el.attr("data-src") || el.attr("src") || "").trim();
-      if (src) pages.push(this.absoluteUrl(src));
-    });
+    const payload = $("script#cwPages").first().html()?.trim();
+    if (!payload) {
+      throw new Error("Chapter is locked or unavailable.");
+    }
 
+    const pages = this.decodePages(payload);
     if (pages.length === 0) {
       throw new Error("Chapter is locked or unavailable.");
     }
@@ -538,6 +507,41 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     };
   }
 
+  private decodePages(payload: string): string[] {
+    const raw = this.decodeBase64(payload);
+    if (raw.length <= 16) return [];
+
+    const out = new Uint8Array(raw.length - 16);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = (raw[i + 16] ^ raw[i % 16]) & 0xff;
+    }
+    const json = Application.arrayBufferToUTF8String(out.buffer);
+    const parsed = JSON.parse(json) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((u): u is string => typeof u === "string" && u.trim().length > 0)
+      .map((u) => this.absoluteUrl(u));
+  }
+
+  private decodeBase64(input: string): Uint8Array {
+    const chars =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const clean = input.replace(/[\r\n\t ]+/g, "").replace(/=+$/, "");
+    const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+    let outIdx = 0;
+    for (let i = 0; i < clean.length; i += 4) {
+      const a = chars.indexOf(clean[i]);
+      const b = i + 1 < clean.length ? chars.indexOf(clean[i + 1]) : -1;
+      const c = i + 2 < clean.length ? chars.indexOf(clean[i + 2]) : -1;
+      const d = i + 3 < clean.length ? chars.indexOf(clean[i + 3]) : -1;
+      if (a < 0 || b < 0) break;
+      out[outIdx++] = (a << 2) | (b >> 4);
+      if (c >= 0) out[outIdx++] = ((b & 0x0f) << 4) | (c >> 2);
+      if (d >= 0) out[outIdx++] = ((c & 0x03) << 6) | d;
+    }
+    return out.subarray(0, outIdx);
+  }
+
   getMangaShareUrl(mangaId: string): string {
     return this.mangaUrl(mangaId);
   }
@@ -545,6 +549,45 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
   // ----------------------------------------------------------------
   // Helpers
   // ----------------------------------------------------------------
+
+  private info($: CheerioAPI, label: string): string | undefined {
+    let result: string | undefined;
+    $("main dt").each((_, el) => {
+      if (result !== undefined) return;
+      if ($(el).text().trim() === label) {
+        const val = $(el).next("dd").text().trim();
+        if (val) result = val;
+      }
+    });
+    return result;
+  }
+
+  private largestImage(img: Cheerio<AnyNode>): string {
+    const srcset = (img.attr("srcset") || "").trim();
+    if (srcset) {
+      let bestUrl = "";
+      let bestWidth = -1;
+      for (const candidate of srcset.split(", ")) {
+        const parts = candidate.trim().split(/\s+/);
+        if (parts.length === 0 || !parts[0]) continue;
+        const wToken = parts[parts.length - 1];
+        const width = wToken.endsWith("w")
+          ? parseInt(wToken.slice(0, -1), 10) || 0
+          : 0;
+        if (width > bestWidth) {
+          bestWidth = width;
+          bestUrl = parts[0];
+        }
+      }
+      if (bestUrl) return this.absoluteUrl(bestUrl);
+    }
+    const src =
+      img.attr("data-src") ||
+      img.attr("data-lazy-src") ||
+      img.attr("src") ||
+      "";
+    return this.absoluteUrl(src);
+  }
 
   private comicsUrl(page: number): string {
     if (page <= 1) return `${BASE_URL}/comic/`;
@@ -601,15 +644,6 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
     return new Date(0);
   }
 
-  private imageFromElement(img: Cheerio<AnyNode>): string {
-    const src =
-      img.attr("data-src") ||
-      img.attr("data-lazy-src") ||
-      img.attr("src") ||
-      "";
-    return this.absoluteUrl(src);
-  }
-
   private absoluteUrl(src: string): string {
     const s = (src || "").trim();
     if (!s) return "";
@@ -620,10 +654,9 @@ export class RinkoComicsExtension implements RinkoComicsImplementation {
 
   private parseStatus(status: string): string {
     const s = (status || "").trim().toLowerCase();
-    if (s.includes("ongoing")) return "Ongoing";
-    if (s.includes("completed")) return "Completed";
-    if (s.includes("hiatus")) return "Hiatus";
-    if (s.includes("cancel")) return "Cancelled";
+    if (s === "ongoing") return "Ongoing";
+    if (s === "completed") return "Completed";
+    if (s === "dropped") return "Cancelled";
     return "Unknown";
   }
 

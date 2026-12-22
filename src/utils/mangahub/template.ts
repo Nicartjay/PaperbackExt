@@ -43,10 +43,9 @@ export interface MangaHubConfig {
 }
 
 // Shared backend constants (identical across every MangaHub mirror).
-// api.mghcdn.com is the original/working GraphQL endpoint. (api2.mangahub.io
-// is currently unreachable, so it is no longer used.) The interceptor attaches
-// the x-mhub-access header to any of these URLs.
-const GRAPHQL_URLS = ["https://api.mghcdn.com/graphql"];
+// Upstream #20895 switched GraphQL requests to the mirror's own `${baseUrl}/graphql`
+// endpoint (replacing the separate api.mghcdn.com host). The interceptor attaches
+// the x-mhub-access header to requests targeting that endpoint.
 const IMAGE_CDN = "https://imgx.mghcdn.com";
 const THUMB_CDN = "https://thumb.mghcdn.com";
 const PER_PAGE = 30;
@@ -136,7 +135,8 @@ class MangaHubInterceptor extends PaperbackInterceptor {
     };
 
     // GraphQL calls require the API key obtained from the mirror site.
-    if (GRAPHQL_URLS.some((u) => request.url.startsWith(u))) {
+    const graphqlEndpoint = `${baseUrl.replace(/\/+$/, "")}/graphql`;
+    if (request.url.startsWith(graphqlEndpoint)) {
       headers["content-type"] = "application/json";
       headers["accept"] = "application/json";
       const key = this.getAccessKey();
@@ -191,15 +191,13 @@ export class MangaHubExtension implements MangaHubImplementation {
   private accessKey = "";
   private currentUserAgent = "";
   private useReloadKeyParam = false;
-  // Index into GRAPHQL_URLS for the endpoint currently in use.
-  private endpointIndex = 0;
 
   get baseUrl(): string {
     return getBaseUrlOverride(this.sourceName) ?? this.defaultBaseUrl;
   }
 
   private get graphqlUrl(): string {
-    return GRAPHQL_URLS[this.endpointIndex] ?? GRAPHQL_URLS[0];
+    return `${this.baseUrl.replace(/\/+$/, "")}/graphql`;
   }
 
   requestManager: MangaHubInterceptor;
@@ -342,9 +340,9 @@ export class MangaHubExtension implements MangaHubImplementation {
   }
 
   /**
-   * Performs a GraphQL query against the shared backend. Retries up to 3 times
-   * on rate-limit / api-key errors, refreshing the key (and toggling the
-   * reloadKey param / falling back to the secondary endpoint) between attempts.
+   * Performs a GraphQL query against the mirror's own `/graphql` endpoint.
+   * Retries up to 3 times on rate-limit / api-key errors, refreshing the key
+   * (and toggling the reloadKey param) between attempts.
    */
   private async graphQL(
     query: string,
@@ -367,11 +365,6 @@ export class MangaHubExtension implements MangaHubImplementation {
 
       if (rateLimited) {
         lastError = new Error(errorText);
-        // On the second failure, try the alternate endpoint as well.
-        if (attempt >= 1 && GRAPHQL_URLS.length > 1) {
-          this.endpointIndex =
-            (this.endpointIndex + 1) % GRAPHQL_URLS.length;
-        }
         await this.refreshAccessKey(mangaSlug);
         continue;
       }

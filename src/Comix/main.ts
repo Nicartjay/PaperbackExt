@@ -1,4 +1,5 @@
 import {
+  AdvancedSearchForm,
   BasicRateLimiter,
   Chapter,
   ChapterDetails,
@@ -29,8 +30,10 @@ import * as cheerio from "cheerio";
 import { CheerioAPI } from "cheerio";
 import * as htmlparser2 from "htmlparser2";
 import { loadImageFromBuffer } from "../utils/descramble/canvas";
+import { ComixSearchForm, ComixSearchMeta } from "./forms";
 
-const BASE_URL = "https://comix.to";
+const BASE_URL = "https://comix.li";
+const SITE_HOSTS = new Set(["comix.li", "comix.ws", "comix.st", "comix.to"]);
 
 // Some browse/latest-updates entries arrive without a poster. Paperback
 // rejects list items (and manga details) that carry an empty imageUrl with
@@ -247,6 +250,7 @@ interface ChapterDto {
   name?: string;
   createdAtFormatted?: string;
   group?: { id?: number; name?: string } | null;
+  creator?: { id?: number; name?: string } | null;
   isOfficial?: boolean;
 }
 
@@ -273,14 +277,24 @@ class ComixInterceptor extends PaperbackInterceptor {
     // without re-parsing query params.
     let host = "";
     try {
-      host = urlWithoutFragment.replace(/^https?:\/\//, "").split("/")[0];
+      host = urlWithoutFragment
+        .replace(/^https?:\/\//, "")
+        .split("/")[0]
+        .split(":")[0]
+        .toLowerCase();
     } catch {
       host = "";
     }
     const isV3 = fragment.includes("v3");
     const isLegacyScramble = fragment.includes("scrambled") && !isV3;
-    const isOffHostImage =
-      host.length > 0 && !host.includes("comix.to");
+    let isSiteHost = false;
+    for (const domain of SITE_HOSTS) {
+      if (host === domain || host.endsWith(`.${domain}`)) {
+        isSiteHost = true;
+        break;
+      }
+    }
+    const isOffHostImage = host.length > 0 && !isSiteHost;
     const dropOrigin = isOffHostImage && !isLegacyScramble;
 
     const headers: Record<string, string> = {
@@ -405,6 +419,13 @@ export class ComixExtension implements ComixImplementation {
   // Search
   // ----------------------------------------------------------------
 
+  async getAdvancedSearchForm(
+    query: SearchQuery<Metadata>,
+  ): Promise<AdvancedSearchForm> {
+    const meta = query.metadata as { searchMeta?: ComixSearchMeta } | undefined;
+    return new ComixSearchForm(meta?.searchMeta);
+  }
+
   async getSearchResults(
     query: SearchQuery<Metadata>,
     metadata: Metadata | undefined,
@@ -413,7 +434,7 @@ export class ComixExtension implements ComixImplementation {
     const page = meta?.page ?? 1;
     const titleQuery = (query.title || "").trim();
 
-    // Pasting a comix.to title URL jumps straight to that series.
+    // Pasting a Comix title URL jumps straight to that series.
     const titlePath = this.titlePathFromQuery(titleQuery);
     if (titlePath) {
       const sourceManga = await this.getMangaDetails(titlePath);
@@ -438,6 +459,25 @@ export class ComixExtension implements ComixImplementation {
     } else {
       params.push("order%5Bviews_30d%5D=desc");
     }
+
+    const searchMeta = (
+      query.metadata as { searchMeta?: ComixSearchMeta } | undefined
+    )?.searchMeta;
+    if (searchMeta) {
+      this.addChapterLengthParam(
+        params,
+        "min_chap",
+        "Minimum Chapter Length",
+        searchMeta.minChap,
+      );
+      this.addChapterLengthParam(
+        params,
+        "max_chap",
+        "Maximum Chapter Length",
+        searchMeta.maxChap,
+      );
+    }
+
     params.push(`page=${page}`);
 
     const url = `${BASE_URL}/browse?${params.join("&")}`;
@@ -583,15 +623,17 @@ export class ComixExtension implements ComixImplementation {
       const groupName =
         ch.group && ch.group.name && ch.group.name.trim().length > 0
           ? ch.group.name.trim()
-          : ch.isOfficial
-            ? "Official"
-            : "";
+          : ch.creator && ch.creator.name && ch.creator.name.trim().length > 0
+            ? ch.creator.name.trim()
+            : ch.isOfficial
+              ? "Official"
+              : "Unknown";
       const groupSuffix = groupName ? ` [${groupName}]` : "";
       chapters.push({
         chapterId,
         sourceManga,
         title: `Chapter ${numStr}${namePart}${groupSuffix}`,
-        version: groupName || undefined,
+        version: groupName,
         volume: 0,
         chapNum: ch.number,
         publishDate: this.parseRelativeDate(ch.createdAtFormatted ?? ""),
@@ -912,6 +954,21 @@ export class ComixExtension implements ComixImplementation {
   // Helpers
   // ----------------------------------------------------------------
 
+  private addChapterLengthParam(
+    params: string[],
+    param: string,
+    label: string,
+    raw: string | undefined,
+  ): void {
+    const trimmed = (raw ?? "").trim();
+    if (!trimmed) return;
+    const value = Number(trimmed);
+    if (!Number.isInteger(value) || value <= 0) {
+      throw new Error(`${label} must be a positive integer greater than 0`);
+    }
+    params.push(`${param}=${value}`);
+  }
+
   private titlePathFromQuery(query: string): string | undefined {
     const trimmed = query.trim();
     if (!trimmed) return undefined;
@@ -919,12 +976,12 @@ export class ComixExtension implements ComixImplementation {
     let pathSegments: string[] = [];
     try {
       const u = new URL(trimmed);
-      parsedHost = u.host.replace(/^www\./, "");
+      parsedHost = u.host.toLowerCase().replace(/^www\./, "");
       pathSegments = u.pathname.split("/").filter((s) => s.length > 0);
     } catch {
       return undefined;
     }
-    if (parsedHost !== "comix.to") return undefined;
+    if (!SITE_HOSTS.has(parsedHost)) return undefined;
     if (pathSegments.length < 2 || pathSegments[0] !== "title")
       return undefined;
     const mangaId = pathSegments[1].split("-")[0];

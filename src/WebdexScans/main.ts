@@ -27,9 +27,9 @@ import {
 } from "@paperback/types";
 
 const BASE_URL = "https://webdexscans.com";
-const SUPABASE_URL = "https://nrqghtbdrdnoywxjkgkf.supabase.co/rest/v1";
+const SUPABASE_URL = "https://apidb.webdexscans.com/rest/v1";
 const SUPABASE_API_KEY =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5ycWdodGJkcmRub3l3eGprZ2tmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY4Njg4NDEsImV4cCI6MjA5MjQ0NDg0MX0.Gnrn33_LMxFA9m_OdCpybBZ-Cjcc5rdsJlD8Y9eOICg";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzkyMzI5NzkxLCJleHAiOjE5NTAwMDk3OTF9.ub3n4yzBgZ1madOiy7R_QE5yOLRJISh8-C_wa0Ud8mQ";
 const PAGE_SIZE = 24;
 
 const GENRES: { title: string; slug: string }[] = [
@@ -55,9 +55,11 @@ interface WebdexScansMetadata {
 }
 
 interface SearchSeriesDto {
+  id?: string;
   title?: string;
   slug?: string;
   cover_url?: string | null;
+  chapters?: { created_at?: string | null }[] | null;
 }
 
 interface SeriesInfoDto {
@@ -194,9 +196,18 @@ export class WebdexScansExtension implements WebdexScansImplementation {
 
     const meta = metadata as WebdexScansMetadata | undefined;
     const page = meta?.page ?? 1;
-    const order = section.id === "popular" ? "view_count.desc" : "updated_at.desc";
 
-    const dtos = await this.fetchSeriesList({ page, order });
+    let dtos: SearchSeriesDto[];
+    let hasNextPage: boolean;
+    if (section.id === "latest") {
+      const result = await this.fetchLatestSeries(page);
+      dtos = result.items;
+      hasNextPage = result.hasNextPage;
+    } else {
+      dtos = await this.fetchSeriesList({ page, order: "view_count.desc" });
+      hasNextPage = dtos.length === PAGE_SIZE;
+    }
+
     const items: DiscoverSectionItem[] = dtos.map((dto) => {
       const parsed = this.seriesToResult(dto);
       return {
@@ -213,7 +224,7 @@ export class WebdexScansExtension implements WebdexScansImplementation {
 
     return {
       items,
-      metadata: dtos.length === PAGE_SIZE ? { page: page + 1 } : undefined,
+      metadata: hasNextPage ? { page: page + 1 } : undefined,
     };
   }
 
@@ -258,6 +269,40 @@ export class WebdexScansExtension implements WebdexScansImplementation {
     return { items, metadata: nextMeta as Metadata | undefined };
   }
 
+  // The site orders Latest by newest chapter, but PostgREST cannot order a
+  // to-many embed (PGRST118), so fetch the full non-draft list with each
+  // series' newest chapter timestamp and sort/page client-side.
+  private async fetchLatestSeries(
+    page: number,
+  ): Promise<{ items: SearchSeriesDto[]; hasNextPage: boolean }> {
+    const params = [
+      `select=${encodeURIComponent("id,title,slug,cover_url,chapters(created_at)")}`,
+      `chapters.order=${encodeURIComponent("created_at.desc")}`,
+      "chapters.limit=1",
+      "status=neq.draft",
+    ];
+    const url = `${SUPABASE_URL}/series?${params.join("&")}`;
+    const data = await this.fetchJson(url);
+    if (!Array.isArray(data)) return { items: [], hasNextPage: false };
+
+    const latestTs = (dto: SearchSeriesDto): number => {
+      const raw = dto.chapters?.[0]?.created_at;
+      if (!raw) return Number.NEGATIVE_INFINITY;
+      const t = this.parseDate(raw).getTime();
+      return t > 0 ? t : Number.NEGATIVE_INFINITY;
+    };
+
+    const sorted = (data as SearchSeriesDto[]).slice().sort((a, b) => {
+      return latestTs(b) - latestTs(a);
+    });
+    const offset = (page - 1) * PAGE_SIZE;
+    const pageItems = sorted.slice(offset, offset + PAGE_SIZE);
+    return {
+      items: pageItems,
+      hasNextPage: offset + pageItems.length < sorted.length,
+    };
+  }
+
   private async fetchSeriesList(opts: {
     page: number;
     order: string;
@@ -269,17 +314,18 @@ export class WebdexScansExtension implements WebdexScansImplementation {
 
     if (opts.genre) {
       params.push(
-        `select=${encodeURIComponent("title,slug,cover_url,genres!inner(slug)")}`,
+        `select=${encodeURIComponent("id,title,slug,cover_url,genres!inner(slug)")}`,
       );
       params.push(`genres.slug=${encodeURIComponent(`eq.${opts.genre}`)}`);
     } else {
-      params.push(`select=${encodeURIComponent("title,slug,cover_url")}`);
+      params.push(`select=${encodeURIComponent("id,title,slug,cover_url")}`);
     }
 
     if (opts.title) {
       params.push(`title=${encodeURIComponent(`ilike.%${opts.title}%`)}`);
     }
 
+    params.push("status=neq.draft");
     params.push(`order=${encodeURIComponent(opts.order)}`);
     params.push(`offset=${offset}`);
     params.push(`limit=${PAGE_SIZE}`);

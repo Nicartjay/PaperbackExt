@@ -27,6 +27,7 @@ import {
   SourceManga,
   TagSection,
 } from "@paperback/types";
+import * as cheerio from "cheerio";
 import { URLBuilder } from "../url-builder/base";
 import { IkenSearchForm, IkenSearchMeta } from "./forms";
 import {
@@ -44,6 +45,11 @@ export interface IkenConfig {
   perPage?: number;
   contentRating?: ContentRating;
   langCode?: string;
+  /**
+   * Read chapter image URLs from the HTML reader page instead of `/api/chapter`
+   * (upstream #22216 — used by sites where `/api/chapter` returns HTTP 401).
+   */
+  chapterPagesFromHtml?: boolean;
 }
 
 // --- JSON DTO shapes (subset of the keiyoushi Iken DTOs) ---
@@ -137,9 +143,10 @@ class IkenInterceptor extends PaperbackInterceptor {
     // challenge. Sending the JSON `accept` used for the API on an image
     // request is an anomalous, bot-like signal that can trigger a CF
     // challenge. Use a browser-like image accept for image requests.
-    const accept = IkenInterceptor.isImageRequest(request.url)
+    const defaultAccept = IkenInterceptor.isImageRequest(request.url)
       ? "image/avif,image/webp,image/apng,image/png,image/svg+xml,*/*;q=0.8"
       : "application/json, text/plain, */*";
+    const accept = request.headers?.accept ?? defaultAccept;
     request.headers = {
       ...request.headers,
       referer: `${baseUrl}/`,
@@ -189,6 +196,7 @@ export class IkenExtension implements IkenImplementation {
   readonly perPage: number;
   readonly contentRating: ContentRating;
   readonly langCode: string;
+  readonly chapterPagesFromHtml: boolean;
 
   static readonly MAX_SEARCH_PAGES = 5;
 
@@ -227,6 +235,7 @@ export class IkenExtension implements IkenImplementation {
     this.perPage = config.perPage ?? 18;
     this.contentRating = config.contentRating ?? ContentRating.EVERYONE;
     this.langCode = config.langCode ?? "🇬🇧";
+    this.chapterPagesFromHtml = config.chapterPagesFromHtml ?? false;
     this.requestManager = new IkenInterceptor("main", () => this.baseUrl);
   }
 
@@ -588,6 +597,10 @@ export class IkenExtension implements IkenImplementation {
   }
 
   async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
+    if (this.chapterPagesFromHtml) {
+      return this.getChapterPagesFromHtml(chapter);
+    }
+
     const id = this.chapterApiId(chapter.chapterId);
     const url = new URLBuilder(this.apiUrl)
       .addPath("api")
@@ -624,6 +637,76 @@ export class IkenExtension implements IkenImplementation {
       mangaId: chapter.sourceManga.mangaId,
       pages,
     };
+  }
+
+  private async getChapterPagesFromHtml(
+    chapter: Chapter,
+  ): Promise<ChapterDetails> {
+    const chapterUrl = this.chapterWebUrl(chapter.chapterId);
+    const [response, data] = await Application.scheduleRequest({
+      url: chapterUrl,
+      method: "GET",
+      headers: {
+        accept:
+          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+    });
+    if (response.status === 404) {
+      throw new Error("Content not found");
+    }
+    if (response.status >= 400) {
+      throw new Error(`HTTP ${response.status} loading chapter page`);
+    }
+
+    const html = Application.arrayBufferToUTF8String(data);
+    const $ = cheerio.load(html);
+    const pages: string[] = [];
+    $("img[data-reader-page-image], .comic-images-wrapper img").each(
+      (_, el) => {
+        const src = ($(el).attr("src") ?? "").trim();
+        if (!src || src.startsWith("data:")) return;
+        const resolved = this.resolvePageUrl(src, chapterUrl);
+        if (resolved) pages.push(resolved);
+      },
+    );
+
+    if (pages.length === 0) {
+      throw new Error("No pages found for this chapter");
+    }
+
+    return {
+      id: chapter.chapterId,
+      mangaId: chapter.sourceManga.mangaId,
+      pages,
+    };
+  }
+
+  private chapterWebUrl(chapterId: string): string {
+    const decoded = this.safeDecode(chapterId);
+    const beforeHash = decoded.split("#")[0].replace(/^\/+|\/+$/g, "");
+    const segments = beforeHash.split("/").filter((s) => s.length > 0);
+    if (segments.length < 2) {
+      throw new Error("Refresh Chapter List");
+    }
+    const normalized =
+      segments[0] === "series"
+        ? segments
+        : ["series", ...segments.slice(-2)];
+    return `${this.baseUrl}/${normalized.map((s) => encodeURIComponent(s)).join("/")}`;
+  }
+
+  private resolvePageUrl(src: string, base: string): string {
+    const s = src.trim();
+    if (!s) return "";
+    if (/^https?:\/\//i.test(s)) return s.replace(/ /g, "%20");
+    if (s.startsWith("//")) return `https:${s}`.replace(/ /g, "%20");
+    try {
+      return new URL(s, base).toString().replace(/ /g, "%20");
+    } catch {
+      return (
+        s.startsWith("/") ? `${this.baseUrl}${s}` : `${this.baseUrl}/${s}`
+      ).replace(/ /g, "%20");
+    }
   }
 
   getMangaShareUrl(mangaId: string): string {

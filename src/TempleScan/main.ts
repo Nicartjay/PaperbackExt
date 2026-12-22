@@ -29,7 +29,7 @@ import {
 import * as cheerio from "cheerio";
 import { TempleScanSearchForm, TempleScanSearchMeta } from "./forms";
 
-const BASE_URL = "https://templetoons.com";
+const BASE_URL = "https://templecomic.com";
 const PAGE_SIZE = 20;
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*-?$/;
 
@@ -52,7 +52,7 @@ interface BrowseSeries {
 // ----------------------------------------------------------------
 // Next.js RSC (React Flight) payload parsing
 //
-// templetoons.com is a Next.js App Router site. Requesting a route with the
+// templecomic.com is a Next.js App Router site. Requesting a route with the
 // `rsc: 1` header yields a raw `text/x-component` flight stream instead of
 // HTML. We port the keiyoushi `extractNextJs`/`extractNextJsRsc` helper: the
 // stream is a sequence of `<hexId>:<chunk>` rows where a chunk is either

@@ -25,6 +25,7 @@ import {
   SourceManga,
   TagSection,
 } from "@paperback/types";
+import * as cheerio from "cheerio";
 
 const BASE_URL = "https://vortexscans.org";
 const API_URL = "https://api.vortexscans.org";
@@ -161,32 +162,24 @@ interface PostResponseDto {
   post: PostDto;
 }
 
-interface ChapterImageDto {
-  url: string;
-  order?: number | null;
-}
-
-interface ChapterDto {
-  isLocked?: boolean | null;
-  isAccessible?: boolean | null;
-  images?: ChapterImageDto[];
-}
-
-interface ChapterResponseDto {
-  chapter: ChapterDto;
-}
-
 class VortexScansInterceptor extends PaperbackInterceptor {
   override async interceptRequest(request: Request): Promise<Request> {
+    const defaultAccept = VortexScansInterceptor.isImageRequest(request.url)
+      ? "image/avif,image/webp,image/apng,image/png,image/svg+xml,*/*;q=0.8"
+      : "application/json, text/plain, */*";
     request.headers = {
       ...request.headers,
       referer: `${BASE_URL}/`,
       origin: BASE_URL,
       "user-agent": await Application.getDefaultUserAgent(),
-      accept: "application/json, text/plain, */*",
+      accept: request.headers?.accept ?? defaultAccept,
       "accept-language": "en-US,en;q=0.5",
     };
     return request;
+  }
+
+  private static isImageRequest(url: string): boolean {
+    return /\.(jpe?g|png|webp|gif|avif|bmp|svg|apng)(\?|#|$)/i.test(url);
   }
 
   override async interceptResponse(
@@ -443,25 +436,36 @@ export class VortexScansExtension implements VortexScansImplementation {
   }
 
   async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
-    const chapterId = await this.resolveChapterId(chapter.chapterId);
-    const url = this.chapterUrl(chapterId);
-    const payload = await this.fetchJson<ChapterResponseDto>(url);
-    const ch = payload.chapter;
-
-    if (ch.isAccessible === false || ch.isLocked === true) {
-      throw new Error("Unlock chapter in WebView");
+    const chapterUrl = this.chapterWebUrl(chapter.chapterId);
+    const [response, data] = await Application.scheduleRequest({
+      url: chapterUrl,
+      method: "GET",
+      headers: {
+        accept:
+          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+    });
+    if (response.status === 404) {
+      throw new Error("Content not found");
+    }
+    if (response.status >= 400) {
+      throw new Error(`HTTP ${response.status} loading chapter page`);
     }
 
-    const images = [...(ch.images ?? [])].sort(
-      (a, b) =>
-        (a.order ?? Number.MAX_SAFE_INTEGER) -
-        (b.order ?? Number.MAX_SAFE_INTEGER),
+    const html = Application.arrayBufferToUTF8String(data);
+    const $ = cheerio.load(html);
+    const pages: string[] = [];
+    $("img[data-reader-page-image], .comic-images-wrapper img").each(
+      (_, el) => {
+        const src = ($(el).attr("src") ?? "").trim();
+        if (!src || src.startsWith("data:")) return;
+        const resolved = this.resolvePageUrl(src, chapterUrl);
+        if (resolved) pages.push(resolved);
+      },
     );
 
-    const pages: string[] = [];
-    for (const img of images) {
-      const u = this.absoluteUrl(img.url);
-      if (u) pages.push(u);
+    if (pages.length === 0) {
+      throw new Error("No pages found for this chapter");
     }
 
     return {
@@ -506,8 +510,30 @@ export class VortexScansExtension implements VortexScansImplementation {
     return `${API_URL}/api/post?postId=${postId}`;
   }
 
-  private chapterUrl(chapterId: number): string {
-    return `${API_URL}/api/chapter?chapterId=${chapterId}`;
+  private chapterWebUrl(chapterId: string): string {
+    const decoded = this.safeDecode(chapterId);
+    const beforeHash = decoded.split("#")[0].replace(/^\/+|\/+$/g, "");
+    const segments = beforeHash.split("/").filter((s) => s.length > 0);
+    if (segments.length < 2) {
+      throw new Error("Refresh Chapter List");
+    }
+    const normalized =
+      segments[0] === SERIES_PATH_SEGMENT
+        ? segments
+        : [SERIES_PATH_SEGMENT, ...segments.slice(-2)];
+    return `${BASE_URL}/${normalized.map((s) => encodeURIComponent(s)).join("/")}`;
+  }
+
+  private resolvePageUrl(src: string, base: string): string {
+    const s = src.trim();
+    if (!s) return "";
+    if (/^https?:\/\//i.test(s)) return s.replace(/ /g, "%20");
+    if (s.startsWith("//")) return `https:${s}`.replace(/ /g, "%20");
+    try {
+      return new URL(s, base).toString().replace(/ /g, "%20");
+    } catch {
+      return this.absoluteUrl(s).replace(/ /g, "%20");
+    }
   }
 
   // ----------------------------------------------------------------
@@ -525,32 +551,6 @@ export class VortexScansExtension implements VortexScansImplementation {
     const summary = await this.findPostBySlug(slug);
     if (!summary) throw new Error("Unable to resolve series id");
     return summary.id;
-  }
-
-  // chapterId encodes "mangaSlug/chapterSlug#id".
-  private async resolveChapterId(chapterId: string): Promise<number> {
-    const decoded = this.safeDecode(chapterId);
-    const beforeHash = decoded.split("#")[0];
-    const embedded = decoded.split("#")[1];
-    const parsed = embedded ? parseInt(embedded, 10) : NaN;
-    if (!isNaN(parsed)) return parsed;
-
-    const segments = beforeHash.split("/").filter((s) => s.length > 0);
-    if (segments.length < 2) throw new Error("Unable to resolve chapter id");
-    const mangaSlug = segments[segments.length - 2];
-    const chapterSlug = segments[segments.length - 1];
-
-    const summary = await this.findPostBySlug(mangaSlug);
-    if (!summary) throw new Error("Unable to resolve series id");
-
-    const payload = await this.fetchJson<PostResponseDto>(
-      this.postUrl(summary.id),
-    );
-    const chapterDto = (payload.post.chapters ?? []).find(
-      (c) => c.slug === chapterSlug,
-    );
-    if (!chapterDto) throw new Error("Unable to resolve chapter id");
-    return chapterDto.id;
   }
 
   private async findPostBySlug(

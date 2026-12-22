@@ -7,4 +7,5 @@ export const NyxScans = new IkenExtension({
   apiUrl: "https://api.nyxscans.com",
   contentRating: ContentRating.EVERYONE,
   langCode: "🇬🇧",
+  chapterPagesFromHtml: true,
 });

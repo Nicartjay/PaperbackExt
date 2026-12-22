@@ -4,7 +4,7 @@ export default {
   name: "Mangahere",
   description:
     "Mangahere - custom source (mangahere.cc). Converted from keiyoushi.",
-  version: "1.4.24.4",
+  version: "1.4.24.5",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,

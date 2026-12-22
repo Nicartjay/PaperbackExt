@@ -33,6 +33,17 @@ import * as htmlparser2 from "htmlparser2";
 import { MangaHereSearchForm, MangaHereSearchMeta } from "./forms";
 
 const BASE_URL = "https://www.mangahere.cc";
+const MOBILE_URL = "https://m.mangahere.cc";
+const UNAVAILABLE_IMAGE = "images/war.jpg";
+const UNAVAILABLE_MESSAGE =
+  "This chapter's images are not available on Mangahere";
+const CHAPTER_ID_REGEX = /chapterid\s*=\s*(\d+)/;
+const IMAGE_COUNT_REGEX = /imagecount\s*=\s*(\d+)/;
+const GUID_KEY_REGEX = /guidkey\s*=([^;]+);/;
+const KEY_CHAR_REGEX = /["']([^"']*)["']/g;
+const STRIP_IMAGE_REGEX = /["'](\/\/[^"']+)["']/g;
+const IMAGE_HOST_REGEX = /var pix="([^"]+)"/;
+const IMAGE_PATH_REGEX = /var pvalue=\["([^"]+)"/;
 
 interface MangaHereMetadata {
   page?: number;
@@ -40,12 +51,15 @@ interface MangaHereMetadata {
 
 class MangaHereInterceptor extends PaperbackInterceptor {
   override async interceptRequest(request: Request): Promise<Request> {
+    const isMobile = request.url.startsWith(MOBILE_URL);
+    const requestOrigin = isMobile ? MOBILE_URL : BASE_URL;
     request.headers = {
       ...request.headers,
-      referer: `${BASE_URL}/`,
-      origin: BASE_URL,
+      referer: request.headers?.referer ?? `${requestOrigin}/`,
+      origin: request.headers?.origin ?? requestOrigin,
       "user-agent": await Application.getDefaultUserAgent(),
       accept:
+        request.headers?.accept ??
         "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
       "accept-language": "en-US,en;q=0.5",
     };
@@ -178,6 +192,28 @@ export class MangaHereExtension implements MangaHereImplementation {
       query.metadata as { searchMeta?: MangaHereSearchMeta } | undefined
     )?.searchMeta;
 
+    // Pasting a mangahere.cc / m.mangahere.cc manga URL jumps straight to it.
+    const mangaPath = this.mangaPathFromQuery(titleQuery);
+    if (mangaPath) {
+      try {
+        const sourceManga = await this.getMangaDetails(mangaPath);
+        return {
+          items: [
+            {
+              mangaId: sourceManga.mangaId,
+              imageUrl: sourceManga.mangaInfo.thumbnailUrl,
+              title: sourceManga.mangaInfo.primaryTitle,
+              subtitle: undefined,
+              metadata: undefined,
+            },
+          ],
+          metadata: undefined,
+        };
+      } catch {
+        return { items: [], metadata: undefined };
+      }
+    }
+
     const url = this.buildSearchUrl(titleQuery, searchMeta, page);
     const $ = await this.fetchCheerio({ url, method: "GET" });
 
@@ -252,17 +288,36 @@ export class MangaHereExtension implements MangaHereImplementation {
     const url = this.mangaUrl(mangaId);
     const $ = await this.fetchCheerio({ url, method: "GET" });
 
+    const info = $(".detail-info-right").first();
     const title =
+      info.find(".detail-info-right-title-font").first().text().trim() ||
       $(".detail-info-right-title-font").first().text().trim() ||
       this.safeDecode(mangaId);
     const thumbnailUrl = this.absoluteUrl(
       $("img.detail-info-cover-img").first().attr("src") || "",
     );
-    const synopsis = $(".fullcontent").first().text().trim();
-    const author = $(".detail-info-right-say > a").first().text().trim();
-    const statusText = $("span.detail-info-right-title-tip").first().text().trim();
+    const scoreRaw = parseFloat(
+      info.find(".item-score").first().text().trim() || "0",
+    );
+    const baseSynopsis = info.find(".fullcontent").first().text().trim();
+    const synopsis =
+      !isNaN(scoreRaw) && scoreRaw > 0
+        ? [`Rating: ${scoreRaw}/5`, baseSynopsis].filter(Boolean).join("\n\n")
+        : baseSynopsis;
+    const author = info
+      .find(".detail-info-right-say > a")
+      .map((_, el) => $(el).text().trim())
+      .get()
+      .filter((a) => a.length > 0)
+      .join(", ");
+    const statusText = info
+      .find(".detail-info-right-title-tip")
+      .first()
+      .text()
+      .trim();
 
-    const genres = $(".detail-info-right-tag-list > a")
+    const genres = info
+      .find(".detail-info-right-tag-list > a")
       .map((_, el) => $(el).text().trim())
       .get()
       .filter((g) => g.length > 0);
@@ -326,41 +381,40 @@ export class MangaHereExtension implements MangaHereImplementation {
     return chapters;
   }
 
+  // The mobile reader serves the whole chapter at once and keeps series taken
+  // down on the desktop site, but carries no adult series — fall back to the
+  // desktop reader on 404 or redirect away from /roll_manga/.
   async getChapterDetails(chapter: Chapter): Promise<ChapterDetails> {
-    const url = this.chapterUrl(chapter.chapterId);
+    const mobileUrl = this.mobileChapterUrl(chapter.chapterId);
     const [response, data] = await Application.scheduleRequest({
-      url,
+      url: mobileUrl,
       method: "GET",
     });
-    if (response.status === 404) {
-      throw new Error("Content not found");
+
+    const finalUrl = response.url || mobileUrl;
+    const redirectedAway = !finalUrl.includes("/roll_manga/");
+    if (response.status === 404 || redirectedAway) {
+      const pages = await this.getDesktopPages(chapter);
+      return {
+        id: chapter.chapterId,
+        mangaId: chapter.sourceManga.mangaId,
+        pages,
+      };
     }
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`HTTP error ${response.status}`);
+    }
+
     const html = Application.arrayBufferToUTF8String(data);
     const $ = cheerio.load(htmlparser2.parseDocument(html));
+    const pages: string[] = [];
+    $("img[data-original]").each((_, el) => {
+      const src = $(el).attr("data-original") || "";
+      if (src) pages.push(this.absoluteUrl(src));
+    });
 
-    let pages: string[] = [];
-
-    // Case A: webtoon reader (chapter_bar script + packed newImgs array).
-    const hasWebtoon = $("script[src*=chapter_bar]").length > 0;
-    if (hasWebtoon) {
-      const packed = this.findPackedScript($);
-      if (packed) {
-        const deobfuscated = this.unpack(packed);
-        const slice = deobfuscated
-          .split("newImgs=['")[1]
-          ?.split("'];")[0];
-        if (slice) {
-          pages = slice
-            .split("','")
-            .map((s) => (s.startsWith("http") ? s : `https:${s}`))
-            .filter((s) => s.length > 0);
-        }
-      }
-    }
-
-    // Case B: page-by-page chapterfun.ashx flow.
     if (pages.length === 0) {
-      pages = await this.fetchPagesByKey($, html, url);
+      throw new Error("No images found on the mobile reader page");
     }
 
     return {
@@ -375,20 +429,47 @@ export class MangaHereExtension implements MangaHereImplementation {
   }
 
   // ----------------------------------------------------------------
-  // Page decryption helpers (Dean-Edwards unpack + chapterfun.ashx)
+  // Desktop reader fallback (Dean-Edwards unpack + chapterfun.ashx)
   // ----------------------------------------------------------------
+
+  private async getDesktopPages(chapter: Chapter): Promise<string[]> {
+    const url = this.chapterUrl(chapter.chapterId);
+    const [response, data] = await Application.scheduleRequest({
+      url,
+      method: "GET",
+    });
+    if (response.status === 404) {
+      throw new Error("Content not found");
+    }
+    const html = Application.arrayBufferToUTF8String(data);
+    const finalUrl = response.url || url;
+    const $ = cheerio.load(htmlparser2.parseDocument(html));
+
+    const packed = this.findPackedScript($);
+    if (!packed) {
+      throw new Error(UNAVAILABLE_MESSAGE);
+    }
+    const script = this.unpack(packed);
+
+    // Long strip chapters list their images inline in the unpacked script.
+    if (script.includes("newImgs")) {
+      const newImgsSlice = script
+        .slice(script.indexOf("newImgs"))
+        .split("]")[0];
+      const stripPages = [...newImgsSlice.matchAll(STRIP_IMAGE_REGEX)].map(
+        (m) => `https:${m[1]}`,
+      );
+      if (stripPages.length > 0) {
+        return this.dropLastIfBroken(stripPages);
+      }
+    }
+
+    const pages = await this.fetchPagesByKey(script, html, finalUrl);
+    return this.dropLastIfBroken(pages);
+  }
 
   private findPackedScript($: CheerioAPI): string | undefined {
     let found: string | undefined;
-    $("script").each((_, el) => {
-      if (found) return;
-      const text = $(el).html() || "";
-      if (text.includes("function(p,a,c,k,e,d)") && text.includes("newImgs")) {
-        found = text.replace(/^\s*eval/, "");
-      }
-    });
-    if (found) return found;
-    // Fallback: any packed script.
     $("script").each((_, el) => {
       if (found) return;
       const text = $(el).html() || "";
@@ -442,115 +523,114 @@ export class MangaHereExtension implements MangaHereImplementation {
   }
 
   private async fetchPagesByKey(
-    $: CheerioAPI,
+    unpackedScript: string,
     html: string,
     chapterUrl: string,
   ): Promise<string[]> {
+    const guidMatch = unpackedScript.match(GUID_KEY_REGEX);
+    const cidMatch = html.match(CHAPTER_ID_REGEX);
+    const countMatch = html.match(IMAGE_COUNT_REGEX);
+    if (!guidMatch || !cidMatch || !countMatch) {
+      throw new Error(UNAVAILABLE_MESSAGE);
+    }
+
+    const secretKey = [...guidMatch[1].matchAll(KEY_CHAR_REGEX)]
+      .map((m) => m[1])
+      .join("");
+    const chapterId = cidMatch[1];
+    const pageCount = parseInt(countMatch[1], 10);
+    if (!pageCount || pageCount <= 0) {
+      throw new Error(UNAVAILABLE_MESSAGE);
+    }
+
+    const pageBase = chapterUrl.substring(0, chapterUrl.lastIndexOf("/"));
     const pages: string[] = [];
 
-    // Extract chapterId from the inline "var chapterid =...;"
-    const cidStart = html.indexOf("chapterid");
-    if (cidStart < 0) return pages;
-    const cidEnd = html.indexOf(";", cidStart);
-    const chapterId = html
-      .substring(cidStart + 11, cidEnd)
-      .replace(/[^0-9]/g, "")
-      .trim();
-    if (!chapterId) return pages;
-
-    // Page count from the bottom pager.
-    const pagerLinks = $(".pager-list-left > span").first().find("a");
-    const total = pagerLinks.length;
-    if (total < 2) return pages;
-    const pagesNumber = parseInt(
-      $(pagerLinks[total - 2]).attr("data-page") || "0",
-      10,
-    );
-    if (!pagesNumber) return pages;
-
-    const secretKey = await this.extractSecretKey(html, chapterUrl);
-    const pageBase = chapterUrl.substring(0, chapterUrl.lastIndexOf("/"));
-
-    let key = secretKey;
-    for (let i = 1; i <= pagesNumber; i++) {
-      const ashx = `${pageBase}/chapterfun.ashx?cid=${chapterId}&page=${i}&key=${key}`;
-      let responseText = "";
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const [resp, respData] = await Application.scheduleRequest({
-          url: ashx,
-          method: "GET",
-          headers: {
-            referer: chapterUrl,
-            accept: "*/*",
-            "x-requested-with": "XMLHttpRequest",
-          },
-        });
-        if (resp.status === 404) break;
-        responseText = Application.arrayBufferToUTF8String(respData).trim();
-        if (responseText) break;
-        key = "";
+    for (let i = 1; i <= pageCount; i++) {
+      const ashx = `${pageBase}/chapterfun.ashx?cid=${chapterId}&page=${i}&key=${encodeURIComponent(secretKey)}`;
+      const [resp, respData] = await Application.scheduleRequest({
+        url: ashx,
+        method: "GET",
+        headers: {
+          referer: chapterUrl,
+          accept: "*/*",
+          "x-requested-with": "XMLHttpRequest",
+        },
+      });
+      if (resp.status < 200 || resp.status >= 300) {
+        throw new Error(`HTTP error ${resp.status}`);
       }
-      if (!responseText) continue;
+      const responseText = Application.arrayBufferToUTF8String(respData).trim();
+      if (!responseText) {
+        throw new Error("Empty image response, try again later");
+      }
 
       const deobf = this.unpack(responseText.replace(/^\s*eval/, ""));
-      const baseLink = this.between(deobf, "pix=", ";").replace(/['"]/g, "");
-      const imageLink = this.between(deobf, 'pvalue=["', '"]')
-        .split('","')[0]
-        .replace(/['"\\]/g, "");
-      if (baseLink && imageLink) {
-        pages.push(`https:${baseLink}${imageLink}`);
+      const hostMatch = deobf.match(IMAGE_HOST_REGEX);
+      const pathMatch = deobf.match(IMAGE_PATH_REGEX);
+      if (!hostMatch || !pathMatch) {
+        throw new Error(UNAVAILABLE_MESSAGE);
       }
+      if (pathMatch[1] === UNAVAILABLE_IMAGE) {
+        throw new Error(UNAVAILABLE_MESSAGE);
+      }
+      pages.push(`https:${hostMatch[1]}${pathMatch[1]}`);
     }
 
     return pages;
   }
 
-  private async extractSecretKey(
-    html: string,
-    chapterUrl: string,
-  ): Promise<string> {
-    const start = html.indexOf("eval(function(p,a,c,k,e,d)");
-    if (start < 0) return "";
-    const end = html.indexOf("</script>", start);
-    if (end < 0) return "";
-    const script = html.substring(start, end).replace(/^\s*eval/, "");
-    const deobf = this.unpack(script);
-    const keyStart = deobf.indexOf("'");
-    if (keyStart < 0) return "";
-    const keyEnd = deobf.indexOf(";", keyStart);
-    if (keyEnd < 0) return "";
-    const keyExpr = deobf.substring(keyStart, keyEnd);
-
-    // The key expression is JS; evaluate it in a webview (on-device only).
-    try {
-      const result = await Application.executeInWebView({
-        source: {
-          html: "<html><head></head><body></body></html>",
-          baseUrl: chapterUrl,
-          loadCSS: false,
-          loadImages: false,
-        },
-        inject: `JSON.stringify(String(${keyExpr}))`,
-        storage: { cookies: [] },
-      });
-      return JSON.parse(String(result.result));
-    } catch {
-      return "";
+  // Working image names count up (t001, t002, ...); drop the last page when it
+  // breaks that sequence mod 100.
+  private dropLastIfBroken(pages: string[]): string[] {
+    if (pages.length < 2) return pages;
+    const nums = pages.slice(-2).map((p) => {
+      const file = p.split("?")[0].split("/").pop() ?? "";
+      const stem = file.replace(/\.[^.]+$/, "");
+      const tail = stem.slice(-2);
+      return /^\d+$/.test(tail) ? parseInt(tail, 10) : NaN;
+    });
+    if (Number.isNaN(nums[0]) || Number.isNaN(nums[1])) {
+      return pages.slice(0, -1);
     }
-  }
-
-  private between(source: string, startToken: string, endToken: string): string {
-    const i = source.indexOf(startToken);
-    if (i < 0) return "";
-    const from = i + startToken.length;
-    const j = source.indexOf(endToken, from);
-    if (j < 0) return "";
-    return source.substring(from, j);
+    const diff = (((nums[1] - nums[0]) % 100) + 100) % 100;
+    return diff === 1 ? pages : pages.slice(0, -1);
   }
 
   // ----------------------------------------------------------------
   // Helpers
   // ----------------------------------------------------------------
+
+  private mobileChapterUrl(chapterId: string): string {
+    const cleaned = this.safeDecode(chapterId)
+      .replace(/^https?:\/\/[^/]+\//, "")
+      .replace(/^\/+/, "")
+      .replace(/^manga\//, "")
+      .replace(/\/+$/, "");
+    const rollSlug = cleaned.includes(".htm")
+      ? cleaned.replace(/\/[^/]+$/, "")
+      : cleaned;
+    return `${MOBILE_URL}/roll_manga/${rollSlug}/`;
+  }
+
+  private mangaPathFromQuery(query: string): string | undefined {
+    const trimmed = query.trim();
+    if (!trimmed) return undefined;
+    try {
+      const u = new URL(trimmed);
+      const host = u.host.toLowerCase();
+      if (host !== "mangahere.cc" && !host.endsWith(".mangahere.cc")) {
+        return undefined;
+      }
+      const segments = u.pathname.split("/").filter((s) => s.length > 0);
+      if (segments.length < 2 || segments[0] !== "manga" || !segments[1]) {
+        return undefined;
+      }
+      return this.parsePath(`/manga/${segments[1]}`);
+    } catch {
+      return undefined;
+    }
+  }
 
   private mangaUrl(mangaId: string): string {
     const slug = this.safeDecode(mangaId);

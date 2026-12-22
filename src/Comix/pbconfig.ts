@@ -3,8 +3,8 @@ import { ContentRating, ExtensionInfo, SourceIntents } from "@paperback/types";
 export default {
   name: "Comix",
   description:
-    "Comix - HTML scraper source (comix.to). Converted from keiyoushi.",
-  version: "1.4.62.1",
+    "Comix - HTML scraper source (comix.li). Converted from keiyoushi.",
+  version: "1.4.62.2",
   icon: "icon.png",
   language: "en",
   contentRating: ContentRating.MATURE,
