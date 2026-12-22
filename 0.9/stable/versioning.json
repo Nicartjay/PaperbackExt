@@ -1,5 +1,5 @@
 {
-  "buildTime": "2026-12-21T11:59:13.137Z",
+  "buildTime": "2026-12-22T01:30:14.575Z",
   "builtWith": {
     "toolchain": "1.0.0-alpha.92",
     "types": "1.0.0-alpha.92"
@@ -44,6 +44,36 @@
         }
       ],
       "id": "APComics"
+    },
+    {
+      "name": "Aethon Webcomics",
+      "description": "Aethon Webcomics - WordPress REST API source (aethonwebcomics.com). Public episodes only. Converted from keiyoushi.",
+      "version": "1.4.1.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "SAFE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "AethonWebcomics"
     },
     {
       "name": "Akaza Scans",
@@ -1162,6 +1192,41 @@
       "id": "CartoonPorn"
     },
     {
+      "name": "Cathexis",
+      "description": "Cathexis - Public webcomic source (www.cathexis.world). Converted from keiyoushi.",
+      "version": "1.4.0.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public HTML",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "Cathexis"
+    },
+    {
       "name": "Character Design References",
       "description": "Character Design References - Public API source (characterdesignreferences.com). Converted from keiyoushi.",
       "version": "1.4.0.1",
@@ -1482,8 +1547,8 @@
     },
     {
       "name": "Comix",
-      "description": "Comix - HTML scraper source (comix.to). Converted from keiyoushi.",
-      "version": "1.4.62.1",
+      "description": "Comix - HTML scraper source (comix.li). Converted from keiyoushi.",
+      "version": "1.4.62.2",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -2520,6 +2585,41 @@
         }
       ],
       "id": "ExistentialComics"
+    },
+    {
+      "name": "Extra Fabulous Comics",
+      "description": "Extra Fabulous Comics - Wix Blog API source (www.extrafabulouscomics.com). Converted from keiyoushi.",
+      "version": "1.4.1.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "ExtraFabulousComics"
     },
     {
       "name": "Fairies vs Tentacles",
@@ -4802,6 +4902,41 @@
       "id": "Keenspot"
     },
     {
+      "name": "Kemono Café",
+      "description": "Kemono Café - HTML source (kemono.cafe). Converted from keiyoushi.",
+      "version": "1.4.0.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "HTML",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#37474F"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "KemonoCafe"
+    },
+    {
       "name": "Ken Scans",
       "description": "Ken Scans - Renascans API source (kencomics.com). Converted from keiyoushi.",
       "version": "1.4.40.1",
@@ -4831,6 +4966,42 @@
         }
       ],
       "id": "KenScans"
+    },
+    {
+      "name": "Kensscan",
+      "description": "Kensscan - Madara source (kensscan.com). Public chapters only. Converted from keiyoushi.",
+      "version": "1.4.66.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        16,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Madara",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#2E7D32"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "Kensscan"
     },
     {
       "name": "KeroScans",
@@ -5025,6 +5196,42 @@
       "id": "KissmangaIn"
     },
     {
+      "name": "Kitsune Dawn",
+      "description": "Kitsune Dawn - Keyoapp Livewire source (kitsunedawn.com). Public chapters only. Converted from keiyoushi.",
+      "version": "1.4.33.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        16,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Keyoapp",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#6A1B9A"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "KitsuneDawn"
+    },
+    {
       "name": "Kodansha",
       "description": "Kodansha - JSON API source (kodansha.us). Converted from keiyoushi.",
       "version": "1.4.2.1",
@@ -5089,6 +5296,76 @@
         }
       ],
       "id": "KokoMangas"
+    },
+    {
+      "name": "Komix",
+      "description": "Komix - Public API source (komix.to). Converted from keiyoushi.",
+      "version": "1.4.3.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "Komix"
+    },
+    {
+      "name": "Kotokotek",
+      "description": "Kotokotek - Public API source (kotokotek.wixsite.com). Converted from keiyoushi.",
+      "version": "1.4.1.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "Kotokotek"
     },
     {
       "name": "KunManga.co.uk",
@@ -5312,6 +5589,41 @@
         }
       ],
       "id": "LeslieVictims"
+    },
+    {
+      "name": "LewdManhwa",
+      "description": "LewdManhwa - Next.js RSC source (lewdmanhwa.com). Converted from keiyoushi.",
+      "version": "1.4.8.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Next.js RSC",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "LewdManhwa"
     },
     {
       "name": "Lgbtics",
@@ -6331,7 +6643,7 @@
     {
       "name": "MangaFox.fun",
       "description": "MangaFox.fun - MangaHub source (mangafox.fun). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -6495,7 +6807,7 @@
     {
       "name": "Mangahere",
       "description": "Mangahere - custom source (mangahere.cc). Converted from keiyoushi.",
-      "version": "1.4.24.4",
+      "version": "1.4.24.5",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -6525,7 +6837,7 @@
     {
       "name": "MangaHere.onl",
       "description": "MangaHere.onl - MangaHub source (mangahere.onl). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -6557,6 +6869,36 @@
         }
       ],
       "id": "MangaHereOnl"
+    },
+    {
+      "name": "MangaHome",
+      "description": "MangaHome - HTML + chapterfun.ashx source (www.mangahome.com). Converted from keiyoushi.",
+      "version": "1.4.1.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "MangaHome"
     },
     {
       "name": "MangaHot",
@@ -6597,7 +6939,7 @@
     {
       "name": "MangaHub",
       "description": "MangaHub - MangaHub source (mangahub.io). Converted from keiyoushi.",
-      "version": "1.4.50.1",
+      "version": "1.4.51.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -6800,7 +7142,7 @@
     {
       "name": "MangaNel",
       "description": "MangaNel - MangaHub source (manganel.me). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -6872,7 +7214,7 @@
     {
       "name": "MangaOnline.fun",
       "description": "MangaOnline.fun - MangaHub source (mangaonline.fun). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -6944,7 +7286,7 @@
     {
       "name": "MangaPanda.onl",
       "description": "MangaPanda.onl - MangaHub source (mangapanda.onl). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
@@ -7077,7 +7419,7 @@
     {
       "name": "MangaReader.site",
       "description": "MangaReader.site - MangaHub source (mangareader.site). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
@@ -7106,9 +7448,44 @@
       "id": "MangaReaderSite"
     },
     {
+      "name": "MangaTaro",
+      "description": "MangaTaro - Public JSON / WP REST API source (mangataro.org). Converted from keiyoushi.",
+      "version": "1.4.0.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "MangaTaro"
+    },
+    {
       "name": "MangaToday",
       "description": "MangaToday - MangaHub source (mangatoday.fun). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -7403,7 +7780,7 @@
     {
       "name": "Mangakakalot.fun",
       "description": "Mangakakalot.fun - MangaHub source (mangakakalot.fun). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -9483,7 +9860,7 @@
     {
       "name": "Nyx Scans",
       "description": "Nyx Scans - Iken source (nyxscans.com). Converted from keiyoushi.",
-      "version": "1.4.33.1",
+      "version": "1.4.35.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
@@ -9706,7 +10083,7 @@
     {
       "name": "OneManga.info",
       "description": "OneManga.info - MangaHub source (onemanga.info). Converted from keiyoushi.",
-      "version": "1.4.41.1",
+      "version": "1.4.42.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -10159,6 +10536,41 @@
         }
       ],
       "id": "Pornhwa18"
+    },
+    {
+      "name": "PornhwaDB Reader",
+      "description": "PornhwaDB Reader - Next.js App Router source (pornhwareader.com). Converted from keiyoushi.",
+      "version": "1.4.2.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Next.js RSC",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "PornhwaDBReader"
     },
     {
       "name": "Pornhwa.me",
@@ -11238,6 +11650,41 @@
       "id": "ReiManga"
     },
     {
+      "name": "Reinbach Art",
+      "description": "Reinbach Art - WordPress REST webcomic source (reinbachart.com). Converted from keiyoushi.",
+      "version": "1.4.3.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "ReinbachArt"
+    },
+    {
       "name": "Renascans",
       "description": "Renascans - JSON API source (renascans.net). Converted from keiyoushi.",
       "version": "1.4.30.2",
@@ -11295,7 +11742,7 @@
     {
       "name": "Rinko Comics",
       "description": "Rinko Comics - HTML scraper source (rinkocomics.com). Converted from keiyoushi.",
-      "version": "1.4.2.3",
+      "version": "1.4.3.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
@@ -11742,6 +12189,41 @@
       "id": "SaturdayMorningBreakfastComics"
     },
     {
+      "name": "Schale Scans",
+      "description": "Schale Scans - Public Supabase API source (www.schalescans.com / r18.schalescans.com). Converted from keiyoushi.",
+      "version": "1.4.1.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "SchaleScans"
+    },
+    {
       "name": "Schlock Mercenary",
       "description": "Schlock Mercenary - webcomic source (www.schlockmercenary.com). Converted from keiyoushi.",
       "version": "1.4.2.3",
@@ -12012,7 +12494,7 @@
     {
       "name": "1Manga.co",
       "description": "1Manga.co - MangaHub source (1manga.co). Converted from keiyoushi.",
-      "version": "1.4.40.1",
+      "version": "1.4.41.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -12184,6 +12666,41 @@
       "id": "TCBScans"
     },
     {
+      "name": "Tailspace",
+      "description": "Tailspace - React Router turbo-stream source (tailspace.com). Converted from keiyoushi.",
+      "version": "1.4.1.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "Tailspace"
+    },
+    {
       "name": "Tapas",
       "description": "Tapas - webcomic/HTML+JSON-API source (tapas.io). Converted from keiyoushi.",
       "version": "1.4.24.5",
@@ -12245,8 +12762,8 @@
     },
     {
       "name": "Temple Scan",
-      "description": "Temple Scan - custom source (templetoons.com). Converted from keiyoushi.",
-      "version": "1.4.67.1",
+      "description": "Temple Scan - custom source (templecomic.com). Converted from keiyoushi.",
+      "version": "1.4.67.2",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "MATURE",
@@ -12859,6 +13376,111 @@
       "id": "Toonizy"
     },
     {
+      "name": "Toonx",
+      "description": "Toonx - Next.js RSC source (toonx.to). Converted from keiyoushi.",
+      "version": "1.4.8.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Next.js RSC",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "Toonx"
+    },
+    {
+      "name": "Toonz",
+      "description": "Toonz - Next.js RSC source (toonz.to). Converted from keiyoushi.",
+      "version": "1.4.8.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Next.js RSC",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "Toonz"
+    },
+    {
+      "name": "TopManga",
+      "description": "TopManga - Public API source (topmanga.world; mirrors: topmanga.click, topmanga.top). Converted from keiyoushi.",
+      "version": "1.4.1.1",
+      "icon": "icon.png",
+      "language": "en",
+      "contentRating": "MATURE",
+      "capabilities": [
+        4,
+        64,
+        1,
+        32
+      ],
+      "badges": [
+        {
+          "label": "Public API",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#00695C"
+        },
+        {
+          "label": "Mature",
+          "textColor": "#FFFFFF",
+          "backgroundColor": "#C62828"
+        }
+      ],
+      "developers": [
+        {
+          "name": "nicartjay"
+        },
+        {
+          "name": "keiyoushi"
+        }
+      ],
+      "id": "TopManga"
+    },
+    {
       "name": "Top Manhua",
       "description": "Top Manhua - Madara source (mangatop.org). Converted from keiyoushi.",
       "version": "1.4.65.2",
@@ -13188,7 +13810,7 @@
     {
       "name": "Vortex Scans",
       "description": "Vortex Scans - JSON API source (vortexscans.org). Converted from keiyoushi.",
-      "version": "1.4.91.1",
+      "version": "1.4.93.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
@@ -13338,7 +13960,7 @@
     {
       "name": "Webdex Scans",
       "description": "Webdex Scans - HTML/JSON-API source (webdexscans.com). Converted from keiyoushi.",
-      "version": "1.4.55.1",
+      "version": "1.4.57.1",
       "icon": "icon.png",
       "language": "en",
       "contentRating": "SAFE",
